@@ -179,7 +179,7 @@ Write-Step '5/6' 'iPhone Preview extension for VS Code'
 if ($SkipExtension) {
   Write-Note 'Skipped.'
 } elseif (-not (Get-Command code -ErrorAction SilentlyContinue)) {
-  Write-Note 'VS Code not found. Install it, then: code --install-extension extension\iphone-preview-0.2.0.vsix'
+  Write-Note 'VS Code not found. Install it, then rerun this script (or: code --install-extension extension\iphone-preview-<version>.vsix).'
 } else {
   $vsix = Get-ChildItem -Path (Join-Path $Root 'extension') -Filter 'iphone-preview-*.vsix' | Sort-Object Name | Select-Object -Last 1
   & code --install-extension $vsix.FullName --force | Out-Null
