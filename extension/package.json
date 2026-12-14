@@ -8,7 +8,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Ayaan-M-Khan/xtool-windows-kit"
+    "url": "https://github.com/Ayaan-M-Khan/XCode-VS"
   },
   "engines": {
     "vscode": "^1.100.0"

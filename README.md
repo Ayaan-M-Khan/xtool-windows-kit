@@ -1,6 +1,6 @@
-# xtool-windows-kit
+# XCode-VS
 
-Build iPhone apps on a Windows PC, no Mac: one setup script for [xtool](https://github.com/xtool-org/xtool) in WSL, a reliable iPhone connection, and a VS Code panel that shows a phone-shaped preview beside your code.
+**Xcode-style iPhone development for VS Code on Windows.** Build iPhone apps on a Windows PC, no Mac: one setup script for [xtool](https://github.com/xtool-org/xtool) in WSL, a reliable iPhone connection, and a VS Code panel that shows a phone-shaped preview beside your code.
 
 xtool is a cross-platform Xcode replacement by the xtool-org team: it builds a Swift package into an iOS app, signs it with your Apple ID and installs it on your iPhone. This kit doesn't change xtool. It installs the official release and wires up everything around it on Windows.
 
