@@ -1,0 +1,5 @@
+# Shell scripts run inside Ubuntu: they must keep LF line endings even on a Windows checkout.
+*.sh            text eol=lf
+linux/xtool-kit text eol=lf
+*.ps1           text eol=crlf
+*.vsix          binary

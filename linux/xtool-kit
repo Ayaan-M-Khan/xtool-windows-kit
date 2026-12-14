@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# xtool-kit: small helper around xtool for xtool-windows-kit.
+set -euo pipefail
+
+[ -f "$HOME/.config/xtool-kit/env.sh" ] && . "$HOME/.config/xtool-kit/env.sh"
+SHARE="$HOME/.local/share/xtool-kit"
+
+usage() {
+  cat <<'EOF'
+Usage: xtool-kit <command>
+
+  new <Name> [parent-dir]   Create an xtool app (default parent: your home folder) with
+                            VS Code tasks and an iPhone Preview screen.
+  open [dir|Name]           Open a project in VS Code (WSL) with the iPhone Preview panel.
+  doctor                    Check Swift, xtool, the iPhone SDK and the iPhone connection.
+  run [dir]                 Build and install on the iPhone (same as `xtool dev`).
+EOF
+}
+
+die() { printf 'xtool-kit: %s\n' "$*" >&2; exit 1; }
+
+resolve_dir() {
+  local target="${1:-.}"
+  if [ -d "$target" ]; then (cd "$target" && pwd); return; fi
+  if [ -d "$HOME/$target" ]; then echo "$HOME/$target"; return; fi
+  die "No such project: $target"
+}
+
+cmd_new() {
+  local name="${1:-}" parent="${2:-$HOME}"
+  [ -n "$name" ] || die "Give the app a name, e.g. xtool-kit new MyApp"
+  [[ "$name" =~ ^[A-Za-z][A-Za-z0-9_]*$ ]] || die "Use letters, digits and _ only, starting with a letter."
+  [ -d "$parent" ] || die "No such folder: $parent"
+  [ -e "$parent/$name" ] && die "$parent/$name already exists."
+
+  (cd "$parent" && xtool new "$name" --skip-setup </dev/null)
+  local dir="$parent/$name"
+  mkdir -p "$dir/.vscode" "$dir/.preview"
+  cp "$SHARE/templates/vscode/tasks.json" "$SHARE/templates/vscode/extensions.json" "$dir/.vscode/"
+  sed "s|__HOME__|$HOME|g" "$SHARE/templates/vscode/settings.json" > "$dir/.vscode/settings.json"
+  sed "s|__APP_NAME__|$name|g" "$SHARE/templates/preview/screen.html" > "$dir/.preview/screen.html"
+
+  echo
+  echo "Created $dir"
+  local ref="$dir"; [ "$parent" = "$HOME" ] && ref="$name"
+  echo "  xtool-kit open $ref    open it in VS Code with the iPhone Preview panel"
+  echo "  cd $dir && xtool dev    build and install it on your iPhone"
+}
+
+cmd_open() {
+  local dir; dir="$(resolve_dir "${1:-.}")"
+  command -v code >/dev/null || die "VS Code's 'code' command was not found. Install VS Code on Windows and reopen Ubuntu."
+  code "$dir"
+}
+
+cmd_run() {
+  local dir; dir="$(resolve_dir "${1:-.}")"
+  cd "$dir" && exec xtool dev
+}
+
+cmd_doctor() {
+  local fails=0
+  pass() { printf '  \033[32m✓\033[0m %s\n' "$*"; }
+  fail() { printf '  \033[31m✗\033[0m %s\n' "$*"; fails=$((fails + 1)); }
+
+  if v="$(swift --version 2>/dev/null | head -1)" && [ -n "$v" ]; then pass "$v"; else fail "Swift does not run. Rerun setup.ps1."; fi
+  if xtool --help 2>/dev/null | head -1 | grep -q OVERVIEW; then pass "xtool works"; else fail "xtool does not run. Rerun setup.ps1."; fi
+  if swift sdk list 2>/dev/null | grep -q darwin; then pass "iPhone SDK (darwin) is installed"; else fail "No iPhone SDK yet. Run: xtool setup"; fi
+  if [ -n "${USBMUXD_SOCKET_ADDRESS:-}" ]; then pass "iPhone connection via Apple Devices at $USBMUXD_SOCKET_ADDRESS"; else fail "USBMUXD_SOCKET_ADDRESS is not set. Rerun setup.ps1 -RepairConnection"; fi
+  if name="$(timeout 15 ideviceinfo -k DeviceName 2>/dev/null)" && [ -n "$name" ]; then
+    pass "iPhone found: $name (iOS $(ideviceinfo -k ProductVersion 2>/dev/null))"
+  else
+    fail "No iPhone found. Plug it in, unlock it, tap Trust. Still failing? In PowerShell: .\\setup.ps1 -RepairConnection"
+  fi
+  [ "$fails" = 0 ] && echo "All good." || return 1
+}
+
+case "${1:-}" in
+  new)    shift; cmd_new "$@" ;;
+  open)   shift; cmd_open "$@" ;;
+  run)    shift; cmd_run "$@" ;;
+  doctor) shift; cmd_doctor ;;
+  -h|--help|help|"") usage ;;
+  *) usage; exit 1 ;;
+esac

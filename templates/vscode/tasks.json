@@ -1,0 +1,35 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "xtool dev: run on iPhone",
+      "detail": "Build, sign and install the app on your iPhone (Ctrl+Shift+B)",
+      "type": "process",
+      "command": "bash",
+      "args": ["-lc", "xtool dev"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": "$swiftc"
+    },
+    {
+      "label": "xtool dev build: check for errors only",
+      "detail": "Compile without installing on the phone",
+      "type": "process",
+      "command": "bash",
+      "args": ["-lc", "xtool dev build"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": "build",
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": "$swiftc"
+    },
+    {
+      "label": "Check setup and iPhone connection",
+      "type": "process",
+      "command": "bash",
+      "args": ["-lc", "xtool-kit doctor"],
+      "presentation": { "reveal": "always", "panel": "shared" },
+      "problemMatcher": []
+    }
+  ]
+}

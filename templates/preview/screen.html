@@ -1,0 +1,18 @@
+<!-- Lookalike of Sources/__APP_NAME__/ContentView.swift for the iPhone Preview panel in VS Code.
+     It starts as xtool's "Hello, world!" template. When you change the SwiftUI screen, change this too.
+     Available: iOS colours as CSS variables (--ios-sysbg, --ios-bg, --ios-card, --ios-label,
+     --ios-secondary, --ios-separator, --ios-green, --ios-red, --ios-blue, --ios-orange) that follow
+     the panel's Light/Dark button, and window.preview.get(key, fallback) / .set(key, value) for state. -->
+<style>
+  .hello { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; }
+  .hello svg { width: 26px; height: 26px; stroke: var(--ios-blue); fill: none; stroke-width: 1.6; }
+</style>
+
+<div class="hello">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="10"/>
+    <ellipse cx="12" cy="12" rx="4.2" ry="10"/>
+    <path d="M2 12h20M4 6.5h16M4 17.5h16"/>
+  </svg>
+  <div>Hello, world!</div>
+</div>

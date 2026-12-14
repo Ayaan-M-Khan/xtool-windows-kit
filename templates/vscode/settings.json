@@ -1,0 +1,8 @@
+{
+  "swift.path": "__HOME__/.local/share/swiftly/bin",
+  "swift.autoGenerateLaunchConfigurations": false,
+  "files.exclude": {
+    ".build": true,
+    "xtool": true
+  }
+}
