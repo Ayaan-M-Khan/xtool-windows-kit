@@ -2,6 +2,8 @@
 
 **Xcode-style iPhone development for VS Code on Windows.** Build iPhone apps on a Windows PC, no Mac: one setup script for [xtool](https://github.com/xtool-org/xtool) in WSL, a reliable iPhone connection, and a VS Code panel that shows a phone-shaped preview beside your code.
 
+![The iPhone Preview panel in VS Code's dark theme: an outline of the GymTracker screen on the left, an iPhone 17 Pro frame showing the Today tab with the "Push Day" title selected, and the inspector on the right showing its font, colour and frame](docs/preview-dark.png)
+
 xtool is a cross-platform Xcode replacement by the xtool-org team: it builds a Swift package into an iOS app, signs it with your Apple ID and installs it on your iPhone. This kit doesn't change xtool. It installs the official release and wires up everything around it on Windows.
 
 ## What you get
@@ -9,7 +11,7 @@ xtool is a cross-platform Xcode replacement by the xtool-org team: it builds a S
 - **`setup.ps1`**: follows xtool's Linux/Windows install guide step by step: WSL + Ubuntu, Swift 6.4 (via swiftly), usbmuxd, libimobiledevice-utils, the latest xtool AppImage, then `xtool setup`.
 - **A working iPhone connection.** With usbipd, `xtool dev` often fails at `[Connecting]` with `Error: muxError`. The kit uses the fix from [xtool issue #19](https://github.com/xtool-org/xtool/issues/19#issuecomment-2898986718): Ubuntu talks to the iPhone through Apple's own service on Windows (Apple Devices) over a local port forward.
 - **`xtool-kit` command** in Ubuntu: `new` (an xtool app plus VS Code tasks and a preview screen), `open`, `run` and `doctor`.
-- **iPhone Preview extension for VS Code** (`extension/`): a phone frame beside the editor showing an HTML lookalike of your screen, a **Run on iPhone** button (`xtool dev`), and Light/Dark. `Ctrl+Shift+B` also installs on the phone.
+- **iPhone Preview extension for VS Code** (`extension/`): an Xcode-style canvas beside the editor showing an HTML lookalike of your screen, with an outline, an inspector, a **Run on iPhone** button (`xtool dev`), and Light/Dark. `Ctrl+Shift+B` also installs on the phone.
 - **`examples/GymTracker`**: a full SwiftUI app with a matching preview screen: a daily workout plan, Gym/Work/Personal to-do lists with due dates and reminders, a month calendar that syncs due dates to your iPhone's Calendar (and Google Calendar through it), Apple Health and Apple Watch data, and a workout timer. See [its README](examples/GymTracker/README.md).
 
 ## Requirements
@@ -62,6 +64,18 @@ To try the example: `cp -r examples/GymTracker ~/` from the repo folder in Ubunt
 ## The preview panel
 
 There is no iPhone simulator on Windows: Apple's simulator and SwiftUI previews only run on a Mac. The panel is the next best thing: a phone frame showing `.preview/screen.html`, an HTML lookalike of your screen that you can click. It reloads whenever that file is saved and uses iOS system colours (CSS variables like `--ios-label` and `--ios-green`) so it follows Light/Dark.
+
+It's laid out like Xcode's canvas:
+
+- **Toolbar:** Run, the app and device, and build/install progress.
+- **Outline (left):** the screen as a SwiftUI-style tree.
+- **Canvas:** an iPhone 17 Pro, 17 Pro Max or SE frame, with zoom and fit.
+- **Live / Selectable:** tap through the app, or click elements to select them.
+- **Inspector (right):** the selection's text, font, colours and frame (read-only).
+
+The panel follows your VS Code theme; the phone screen has its own Light/Dark switch.
+
+![The iPhone Preview panel in VS Code's light theme, showing GymTracker's Calendar tab with the phone screen in dark mode](docs/preview-light.png)
 
 **It is not your compiled app.** When the SwiftUI screen changes, update the lookalike too (an AI coding assistant is good at keeping the two in step). Use **Run on iPhone** to see the real thing.
 
