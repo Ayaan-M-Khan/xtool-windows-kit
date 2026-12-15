@@ -189,10 +189,16 @@ function frameHtml(body, state, project) {
   .jump .crumb:last-child { color:var(--text); }
 
   .main { display:flex; min-height:0; min-width:0; }
-  .outline, .inspector { flex:none; background:var(--side); display:flex; flex-direction:column; min-height:0; }
+  .outline, .inspector { flex:none; box-sizing:border-box; background:var(--side); display:flex; flex-direction:column; min-height:0; }
   .outline { width:208px; border-right:1px solid var(--line); }
   .inspector { width:236px; border-left:1px solid var(--line); overflow:auto; }
   .hidden { display:none !important; }
+
+  /* Dividers between the side panels and the canvas: drag to resize, double-click to reset */
+  .sash { flex:none; position:relative; z-index:70; width:6px; margin:0 -3px; cursor:col-resize; touch-action:none; outline:none; }
+  .sash::after { content:''; position:absolute; top:0; bottom:0; left:2px; width:2px; background:var(--accent); opacity:0; transition:opacity .12s ease-out; pointer-events:none; }
+  .sash.hot::after, .sash.drag::after, .sash:focus-visible::after { opacity:1; }
+  body.resizing, body.resizing * { cursor:col-resize !important; user-select:none !important; }
 
   .tree { flex:1; overflow:auto; padding:6px; }
   .row { display:flex; align-items:center; gap:5px; height:22px; padding-right:6px; border-radius:5px; white-space:nowrap; cursor:default; }
@@ -306,11 +312,12 @@ function frameHtml(body, state, project) {
     <button class="ibtn" id="toggleRight" title="Show or hide the inspector">${ICON.sidebarRight}</button>
   </header>
   <nav class="jump" id="jump"></nav>
-  <div class="main">
+  <div class="main" id="main">
     <aside class="outline" id="outline">
       <div class="tree" id="tree"></div>
       <div class="filterbar">${ICON.filter}<input id="filter" placeholder="Filter" spellcheck="false"></div>
     </aside>
+    <div class="sash" id="sashL" role="separator" aria-orientation="vertical" aria-label="Outline width. Drag, or use the arrow keys; double-click to reset" tabindex="0"></div>
     <div class="canvaswrap">
       <section class="canvas" id="canvas">
         <div class="stage">
@@ -357,6 +364,7 @@ ${body}
         <button class="ibtn" id="zoomFit" title="Zoom to fit">${ICON.fit}</button>
       </footer>
     </div>
+    <div class="sash" id="sashR" role="separator" aria-orientation="vertical" aria-label="Inspector width. Drag, or use the arrow keys; double-click to reset" tabindex="0"></div>
     <aside class="inspector" id="inspector"></aside>
   </div>
 </div>
@@ -428,20 +436,104 @@ ${body}
   $('zoomIn').onclick = function () { stepZoom(1); };
   $('zoomOut').onclick = function () { stepZoom(-1); };
   $('zoomFit').onclick = $('zoomVal').onclick = function () { store.set('__zoom', 'fit'); applyZoom(); };
-  window.addEventListener('resize', applyZoom);
+  // Re-fit whenever the canvas changes size: window resizes, panels shown/hidden or dragged.
+  if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(applyZoom); }).observe(canvas, { box: 'border-box' });
+  else window.addEventListener('resize', applyZoom);
 
-  // ---------- panes ----------
+  // ---------- panes: show/hide, and drag the dividers to resize ----------
+  var main = $('main');
+  var PANES = {
+    left:  { el: $('outline'),   sash: $('sashL'), btn: $('toggleLeft'),  show: '__left',  width: '__leftW',  def: 208, min: 150, dir: 1 },
+    right: { el: $('inspector'), sash: $('sashR'), btn: $('toggleRight'), show: '__right', width: '__rightW', def: 236, min: 200, dir: -1 }
+  };
+  var MAX_PANE = 520, MIN_CANVAS = 240, CANVAS_ROOM = 540;
+  function paneWidth(side) {
+    var p = PANES[side], w = Number(store.get(p.width, p.def));
+    return isFinite(w) && w > 0 ? Math.round(Math.max(p.min, Math.min(MAX_PANE, w))) : p.def;
+  }
+  function paneShown(side) {
+    // Until you show or hide a panel yourself, it shows when the view is wide enough (judged at the default widths,
+    // so widening one panel never hides the other).
+    var room = window.innerWidth - CANVAS_ROOM;
+    var fits = side === 'left' ? room >= PANES.left.def : room >= PANES.left.def + PANES.right.def;
+    return !!store.get(PANES[side].show, fits);
+  }
+  function setPane(side, w, keepSash) {
+    var p = PANES[side], shown = w > 0;
+    p.el.classList.toggle('hidden', !shown);
+    p.sash.classList.toggle('hidden', !shown && !keepSash);
+    p.btn.classList.toggle('on', shown);
+    if (shown) { p.el.style.width = w + 'px'; p.sash.setAttribute('aria-valuenow', String(w)); }
+  }
   function applyPanes() {
-    var wide = window.innerWidth;
-    var left = store.get('__left', wide >= 760), right = store.get('__right', wide >= 980);
-    $('outline').classList.toggle('hidden', !left);
-    $('inspector').classList.toggle('hidden', !right);
-    $('toggleLeft').classList.toggle('on', left);
-    $('toggleRight').classList.toggle('on', right);
+    var l = paneShown('left') ? paneWidth('left') : 0, r = paneShown('right') ? paneWidth('right') : 0;
+    // In a narrow view, keep room for the canvas: narrow the inspector, then the outline, down to their minimums.
+    var over = l + r + MIN_CANVAS - main.clientWidth;
+    if (over > 0 && r) { var dr = Math.min(over, r - PANES.right.min); r -= dr; over -= dr; }
+    if (over > 0 && l) { l -= Math.min(over, l - PANES.left.min); }
+    setPane('left', l); setPane('right', r);
     applyZoom();
   }
-  $('toggleLeft').onclick = function () { store.set('__left', $('outline').classList.contains('hidden')); applyPanes(); };
-  $('toggleRight').onclick = function () { store.set('__right', $('inspector').classList.contains('hidden')); applyPanes(); };
+  function maxWidth(side) {
+    var other = PANES[side === 'left' ? 'right' : 'left'].el;
+    var otherW = other.classList.contains('hidden') ? 0 : other.getBoundingClientRect().width;
+    return Math.max(PANES[side].min, Math.min(MAX_PANE, main.clientWidth - MIN_CANVAS - otherW));
+  }
+  PANES.left.btn.onclick = function () { store.set('__left', !paneShown('left')); applyPanes(); };
+  PANES.right.btn.onclick = function () { store.set('__right', !paneShown('right')); applyPanes(); };
+  Object.keys(PANES).forEach(function (side) {
+    var p = PANES[side], sash = p.sash, drag = null, hotTimer = 0;
+    sash.setAttribute('aria-valuemin', String(p.min));
+    sash.setAttribute('aria-valuemax', String(MAX_PANE));
+    sash.addEventListener('pointerenter', function () { clearTimeout(hotTimer); hotTimer = setTimeout(function () { sash.classList.add('hot'); }, 250); });
+    sash.addEventListener('pointerleave', function () { clearTimeout(hotTimer); if (!drag) sash.classList.remove('hot'); });
+    sash.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      sash.setPointerCapture(e.pointerId);
+      closeMenu();
+      drag = { x: e.clientX, w: p.el.getBoundingClientRect().width, max: maxWidth(side), width: 0, collapsed: false, moved: false };
+      sash.classList.add('drag');
+      document.body.classList.add('resizing');
+    });
+    sash.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      var dx = e.clientX - drag.x;
+      if (Math.abs(dx) > 2) drag.moved = true;
+      if (!drag.moved) return;
+      var raw = drag.w + p.dir * dx;
+      // Drag a panel well past its minimum width and it closes, like Xcode; drag back out to reopen it.
+      drag.collapsed = raw < p.min / 2;
+      drag.width = Math.round(Math.max(p.min, Math.min(drag.max, raw)));
+      setPane(side, drag.collapsed ? 0 : drag.width, true);
+    });
+    function end() {
+      if (!drag) return;
+      var d = drag; drag = null;
+      sash.classList.remove('drag', 'hot');
+      document.body.classList.remove('resizing');
+      if (d.moved) {
+        if (d.collapsed) store.set(p.show, false);
+        else store.set(p.width, d.width);
+      }
+      applyPanes();
+    }
+    sash.addEventListener('pointerup', end);
+    sash.addEventListener('pointercancel', end);
+    sash.addEventListener('lostpointercapture', end);
+    sash.addEventListener('dblclick', function () { store.set(p.width, p.def); applyPanes(); });
+    sash.addEventListener('keydown', function (e) {
+      var step = e.shiftKey ? 40 : 10, delta;
+      if (e.key === 'ArrowLeft') delta = -step * p.dir;
+      else if (e.key === 'ArrowRight') delta = step * p.dir;
+      else return;
+      e.preventDefault();
+      var w = Math.max(p.min, Math.min(maxWidth(side), p.el.getBoundingClientRect().width + delta));
+      store.set(p.width, Math.round(w));
+      applyPanes();
+    });
+  });
+  window.addEventListener('resize', applyPanes);
 
   // ---------- modes ----------
   function applyMode() {

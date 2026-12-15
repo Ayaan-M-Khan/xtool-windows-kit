@@ -73,7 +73,7 @@ It's laid out like Xcode's canvas:
 - **Live / Selectable:** tap through the app, or click elements to select them.
 - **Inspector (right):** the selection's text, font, colours and frame (read-only).
 
-The panel follows your VS Code theme; the phone screen has its own Light/Dark switch.
+Drag the dividers to resize the outline and inspector (double-click one to reset). The panel follows your VS Code theme; the phone screen has its own Light/Dark switch.
 
 ![The iPhone Preview panel in VS Code's light theme, showing GymTracker's Calendar tab with the phone screen in dark mode](docs/preview-light.png)
 

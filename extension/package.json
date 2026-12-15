@@ -2,7 +2,7 @@
   "name": "iphone-preview",
   "displayName": "iPhone Preview",
   "description": "An Xcode-style canvas for xtool iPhone apps beside your code: outline, phone frame, inspector and a Run on iPhone button. For Windows (WSL) and Linux.",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "publisher": "ayaan-m-khan",
   "license": "MIT",
   "icon": "images/icon.png",

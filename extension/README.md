@@ -11,6 +11,7 @@ An Xcode-style canvas for [xtool](https://github.com/xtool-org/xtool) iPhone app
 - **Canvas**: an iPhone frame (iPhone 17 Pro, 17 Pro Max or SE) on a dotted canvas, with zoom and fit.
 - **Live / Selectable**: Live lets you tap through the screen; Selectable lets you click elements to select them, with Xcode-style handles.
 - **Inspector** (right): the selection's text, font, colours, background, corner radius and frame (read-only).
+- **Resizable panels**: drag the divider beside the outline or inspector to resize it, drag it to the edge to close the panel, and double-click it to reset. Widths are remembered.
 - **Light / Dark** for the phone screen. The panel itself follows your VS Code theme, and the outline and inspector hide on narrow panels.
 
 ![iPhone Preview in VS Code's light theme, showing a calendar screen with the phone in dark mode](https://raw.githubusercontent.com/Ayaan-M-Khan/XCode-VS/main/docs/preview-light.png)
