@@ -55,8 +55,10 @@ function ConvertTo-WslPath([string]$WindowsPath) {
 
 function Invoke-Elevated([string]$Command) {
   # Runs one command in an elevated PowerShell (Windows shows a UAC prompt) and waits.
+  $script = '$ErrorActionPreference = "Stop"; ' + $Command
+  $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
   $p = Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -PassThru `
-    -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', $Command)
+    -ArgumentList @('-NoProfile', '-EncodedCommand', $encoded)
   if ($p.ExitCode -ne 0) { throw "Elevated command failed (exit $($p.ExitCode)): $Command" }
 }
 
@@ -101,23 +103,36 @@ function Set-MuxConnection {
     $gateway = Get-WslGateway
     $address = "${gateway}:$MuxPort"
     $existing = (& netsh.exe interface portproxy show v4tov4) -join "`n"
-    if ($existing -match [regex]::Escape($gateway) + '\s+' + $MuxPort + '\s+127\.0\.0\.1\s+' + $MuxPort) {
+    if ($LASTEXITCODE -ne 0) { throw 'Could not read the Windows port forwarding rules.' }
+    $commands = @()
+    $listener = '(?m)^\s*' + [regex]::Escape($gateway) + '\s+' + $MuxPort + '\s+'
+    if ($existing -match ($listener + '127\.0\.0\.1\s+' + $MuxPort + '\s*$')) {
       Write-Ok "Port forward $gateway`:$MuxPort -> 127.0.0.1:$MuxPort already exists."
     } else {
-      Write-Note "Adding port forward $gateway`:$MuxPort -> 127.0.0.1:$MuxPort (Windows will ask for admin rights)."
-      $cmd = "netsh interface portproxy set v4tov4 listenaddress=$gateway listenport=$MuxPort connectaddress=127.0.0.1 connectport=$MuxPort"
+      $operation = if ($existing -match $listener) { 'set' } else { 'add' }
+      Write-Note "Configuring port forward $gateway`:$MuxPort -> 127.0.0.1:$MuxPort (Windows will ask for admin rights)."
+      $commands += "netsh interface portproxy $operation v4tov4 listenaddress=$gateway listenport=$MuxPort connectaddress=127.0.0.1 connectport=$MuxPort"
+      $commands += 'if ($LASTEXITCODE -ne 0) { throw "Could not configure the Windows port forward." }'
+    }
+    if ($AddFirewallRule) {
+      $adapter = Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'vEthernet (WSL*' } | Select-Object -First 1
+      if (-not $adapter) { throw "Could not find WSL's 'vEthernet (WSL...)' network adapter for the firewall rule." }
+      $adapterName = $adapter.Name.Replace("'", "''")
+      $rule = "'xtool-windows-kit WSL'"
+      $settings = "-Direction Inbound -Protocol TCP -LocalPort $MuxPort -InterfaceAlias '$adapterName' -Action Allow"
+      $commands += "if (Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue) { Set-NetFirewallRule -DisplayName $rule $settings } else { New-NetFirewallRule -DisplayName $rule $settings | Out-Null }"
+    }
+    if ($commands.Count -gt 0) {
+      Invoke-Elevated ($commands -join '; ')
       if ($AddFirewallRule) {
-        $adapter = Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'vEthernet (WSL*' } | Select-Object -First 1
-        if (-not $adapter) { throw "Could not find WSL's 'vEthernet (WSL...)' network adapter for the firewall rule." }
-        $cmd += "; if (-not (Get-NetFirewallRule -DisplayName 'xtool-windows-kit WSL' -ErrorAction SilentlyContinue)) { New-NetFirewallRule -DisplayName 'xtool-windows-kit WSL' -Direction Inbound -InterfaceAlias '$($adapter.Name)' -Action Allow | Out-Null }"
+        Write-Ok "The WSL firewall rule allows TCP port $MuxPort."
       }
-      Invoke-Elevated $cmd
-      Write-Ok "Port forward added."
     }
   }
 
   # Tell Ubuntu which address to use (read by ~/.config/xtool-kit/env.sh).
   & wsl.exe -d $Distro -e sh -c "mkdir -p ~/.config/xtool-kit && printf '%s\n' '$address' > ~/.config/xtool-kit/mux-address"
+  if ($LASTEXITCODE -ne 0) { throw "Could not save the iPhone connection address in $Distro." }
   Write-Ok "Ubuntu will reach the iPhone at $address"
 
   $name = Invoke-Quiet { & wsl.exe -d $Distro -e env "USBMUXD_SOCKET_ADDRESS=$address" ideviceinfo -k DeviceName }
@@ -182,8 +197,11 @@ if ($SkipExtension) {
   Write-Note 'VS Code not found. Install it, then rerun this script (or: code --install-extension extension\iphone-preview-<version>.vsix).'
 } else {
   $vsix = Get-ChildItem -Path (Join-Path $Root 'extension') -Filter 'iphone-preview-*.vsix' | Sort-Object Name | Select-Object -Last 1
+  if (-not $vsix) { throw 'The iPhone Preview VSIX is missing. Download a complete copy of the repository and rerun setup.' }
   & code --install-extension $vsix.FullName --force | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "VS Code could not install $($vsix.Name) (exit $LASTEXITCODE)." }
   & code --install-extension ms-vscode-remote.remote-wsl | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "VS Code could not install the WSL extension (exit $LASTEXITCODE)." }
   Write-Ok "Installed $($vsix.Name) and the WSL extension."
 }
 
@@ -206,6 +224,7 @@ if ($SkipXtoolSetup) {
     Write-Host ('      ' + (ConvertTo-WslPath $xip.FullName)) -ForegroundColor Green
     Write-Host ''
     & wsl.exe -d $Distro -e bash -lc 'xtool setup'
+    if ($LASTEXITCODE -ne 0) { throw "xtool setup failed (exit $LASTEXITCODE). Rerun it in $Distro after fixing the error above." }
   }
 }
 
