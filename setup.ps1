@@ -194,15 +194,24 @@ Write-Step '5/6' 'iPhone Preview extension for VS Code'
 if ($SkipExtension) {
   Write-Note 'Skipped.'
 } elseif (-not (Get-Command code -ErrorAction SilentlyContinue)) {
-  Write-Note 'VS Code not found. Install it, then rerun this script (or: code --install-extension extension\iphone-preview-<version>.vsix).'
+  Write-Note 'VS Code not found. Install it, then rerun this script (or install "iPhone Preview" from the Extensions view).'
 } else {
-  $vsix = Get-ChildItem -Path (Join-Path $Root 'extension') -Filter 'iphone-preview-*.vsix' | Sort-Object Name | Select-Object -Last 1
-  if (-not $vsix) { throw 'The iPhone Preview VSIX is missing. Download a complete copy of the repository and rerun setup.' }
-  & code --install-extension $vsix.FullName --force | Out-Null
-  if ($LASTEXITCODE -ne 0) { throw "VS Code could not install $($vsix.Name) (exit $LASTEXITCODE)." }
+  # Earlier versions of this kit installed it as local.iphone-preview; remove that so the two don't clash.
+  Invoke-Quiet { & code --uninstall-extension local.iphone-preview } | Out-Null
+  # From the Marketplace, so VS Code keeps it up to date; the copy in this folder is the offline fallback.
+  Invoke-Quiet { & code --install-extension ayaan-m-khan.iphone-preview --force } | Out-Null
+  if ($LASTEXITCODE -eq 0) {
+    $installedFrom = 'iPhone Preview from the Marketplace'
+  } else {
+    $vsix = Get-ChildItem -Path (Join-Path $Root 'extension') -Filter 'iphone-preview-*.vsix' | Sort-Object Name | Select-Object -Last 1
+    if (-not $vsix) { throw 'The iPhone Preview VSIX is missing. Download a complete copy of the repository and rerun setup.' }
+    & code --install-extension $vsix.FullName --force | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "VS Code could not install $($vsix.Name) (exit $LASTEXITCODE)." }
+    $installedFrom = $vsix.Name
+  }
   & code --install-extension ms-vscode-remote.remote-wsl | Out-Null
   if ($LASTEXITCODE -ne 0) { throw "VS Code could not install the WSL extension (exit $LASTEXITCODE)." }
-  Write-Ok "Installed $($vsix.Name) and the WSL extension."
+  Write-Ok "Installed $installedFrom and the WSL extension."
 }
 
 # 6. xtool setup -------------------------------------------------------------

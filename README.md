@@ -11,7 +11,7 @@ xtool is a cross-platform Xcode replacement by the xtool-org team: it builds a S
 - **`setup.ps1`**: follows xtool's Linux/Windows install guide step by step: WSL + Ubuntu, Swift 6.4 (via swiftly), usbmuxd, libimobiledevice-utils, the latest xtool AppImage, then `xtool setup`.
 - **A working iPhone connection.** With usbipd, `xtool dev` often fails at `[Connecting]` with `Error: muxError`. The kit uses the fix from [xtool issue #19](https://github.com/xtool-org/xtool/issues/19#issuecomment-2898986718): Ubuntu talks to the iPhone through Apple's own service on Windows (Apple Devices) over a local port forward.
 - **`xtool-kit` command** in Ubuntu: `new` (an xtool app plus VS Code tasks and a preview screen), `open`, `run` and `doctor`.
-- **iPhone Preview extension for VS Code** (`extension/`): an Xcode-style canvas beside the editor showing an HTML lookalike of your screen, with an outline, an inspector, a **Run on iPhone** button (`xtool dev`), and Light/Dark. `Ctrl+Shift+B` also installs on the phone.
+- **iPhone Preview extension for VS Code** (`extension/`): an Xcode-style canvas beside the editor showing an HTML lookalike of your screen, with an outline, an inspector, a **Run on iPhone** button (`xtool dev`), and Light/Dark. `Ctrl+Shift+B` also installs on the phone. Also on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=ayaan-m-khan.iphone-preview).
 - **`examples/GymTracker`**: a full SwiftUI app with a matching preview screen: a daily workout plan, Gym/Work/Personal to-do lists with due dates and reminders, a month calendar that syncs due dates to your iPhone's Calendar (and Google Calendar through it), Apple Health and Apple Watch data, and a workout timer. See [its README](examples/GymTracker/README.md).
 
 ## Requirements
@@ -94,7 +94,7 @@ Rerunning `setup.ps1` is safe: each step checks what's already done. Options: `-
 
 ## What it changes on your PC
 
-- **Windows:** installs WSL/Ubuntu and Apple Devices if missing; adds a `netsh interface portproxy` rule from WSL's gateway address, port 27015, to `127.0.0.1:27015` (Apple's iPhone service); installs the VS Code extension. With `-AddFirewallRule` only, adds an inbound allow rule named `xtool-windows-kit WSL` for WSL's virtual adapter.
+- **Windows:** installs WSL/Ubuntu and Apple Devices if missing; adds a `netsh interface portproxy` rule from WSL's gateway address, port 27015, to `127.0.0.1:27015` (Apple's iPhone service); installs the iPhone Preview extension (from the Marketplace, or the copy in `extension/` when offline) and VS Code's WSL extension, and removes `local.iphone-preview` if an earlier version of this kit installed it. With `-AddFirewallRule` only, adds an inbound allow rule named `xtool-windows-kit WSL` for WSL's virtual adapter.
 - **Ubuntu:** apt packages (`usbmuxd`, `libimobiledevice-utils`, Swift's system libraries); everything else lives in your home folder: `~/.local/share/swiftly`, `~/.local/bin/xtool`, `~/.local/bin/xtool-kit`, `~/.local/share/xtool-kit`, `~/.config/xtool-kit`, and one line in `~/.profile`, `~/.bashrc` and `~/.vscode-server/server-env-setup`.
 
 To undo the port forward: `netsh interface portproxy delete v4tov4 listenaddress=<address> listenport=27015` (admin).

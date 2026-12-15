@@ -1,16 +1,51 @@
 # iPhone Preview
 
-An Xcode-style preview panel beside the editor for xtool projects.
+An Xcode-style canvas for [xtool](https://github.com/xtool-org/xtool) iPhone apps, right beside your code. Made for building iPhone apps where Xcode's previews and simulator don't run: Windows (through WSL) and Linux.
 
-- **Toolbar**: Run (`xtool dev`), the app and device, and an activity area that shows build/install progress.
-- **Outline** (left): the screen's elements as a SwiftUI-style tree (VStack, Text, Button, List, ...). Click a row to select it.
+![iPhone Preview in VS Code's dark theme: an outline of the screen on the left, an iPhone frame with the "Push Day" title selected in the middle, and the inspector on the right](https://raw.githubusercontent.com/Ayaan-M-Khan/XCode-VS/main/docs/preview-dark.png)
+
+## Features
+
+- **Toolbar**: Run (`xtool dev`), the app and device, and an activity area that shows build and install progress.
+- **Outline** (left): the screen's elements as a SwiftUI-style tree (VStack, Text, Button, List, ...), with a filter. Click a row to select it.
 - **Canvas**: an iPhone frame (iPhone 17 Pro, 17 Pro Max or SE) on a dotted canvas, with zoom and fit.
 - **Live / Selectable**: Live lets you tap through the screen; Selectable lets you click elements to select them, with Xcode-style handles.
-- **Inspector** (right): read-only text, font, colour, background, corner radius and frame of the selection.
-- **Light / Dark** for the phone screen. The panel itself follows your VS Code theme.
+- **Inspector** (right): the selection's text, font, colours, background, corner radius and frame (read-only).
+- **Light / Dark** for the phone screen. The panel itself follows your VS Code theme, and the outline and inspector hide on narrow panels.
 
-Open it from **iPhone Preview** in the status bar or the phone icon on a `.swift` file's tab. The outline and inspector hide on narrow panels; the toolbar buttons bring them back.
+![iPhone Preview in VS Code's light theme, showing a calendar screen with the phone in dark mode](https://raw.githubusercontent.com/Ayaan-M-Khan/XCode-VS/main/docs/preview-light.png)
 
-The panel shows the project's `.preview/screen.html`: a clickable HTML lookalike of the app screen, drawn with iOS system colours (`--ios-bg`, `--ios-card`, `--ios-label`, `--ios-secondary`, `--ios-green`, ...). It reloads whenever that file is saved. Screens can store data with `window.preview.get(key, fallback)` / `window.preview.set(key, value)`, and name outline rows with `data-name="..."` or `data-kind="..."`.
+## Getting started
 
-The lookalike is not the compiled SwiftUI app, so keep it in step with the Swift code when the UI changes.
+1. **Set up xtool.** On Windows, the [XCode-VS kit](https://github.com/Ayaan-M-Khan/XCode-VS) installs everything with one script: WSL, Swift, xtool, a reliable iPhone connection, and this extension. On Linux, follow [xtool's install guide](https://github.com/xtool-org/xtool).
+2. **Open an xtool project** (a folder with `xtool.yml`). On Windows, open it in WSL with VS Code's WSL extension, so **Run on iPhone** can call `xtool dev`.
+3. **Add a preview screen** at `.preview/screen.html`. Projects made with the kit's `xtool-kit new` already have one. Otherwise, start from the [starter screen](https://github.com/Ayaan-M-Khan/XCode-VS/blob/main/templates/preview/screen.html), a lookalike of a new xtool app's "Hello, world!" screen.
+
+The panel opens beside the editor when an xtool project opens. You can also click **iPhone Preview** in the status bar or the phone icon on a `.swift` file's tab.
+
+## How the preview works
+
+The panel shows `.preview/screen.html`: a clickable HTML lookalike of your app's screen. It reloads whenever that file is saved.
+
+- Use the iOS system colours (`--ios-bg`, `--ios-card`, `--ios-label`, `--ios-secondary`, `--ios-separator`, `--ios-blue`, `--ios-green`, `--ios-red`, `--ios-orange`, ...) so the screen follows the Light/Dark switch.
+- Store data with `window.preview.get(key, fallback)` and `window.preview.set(key, value)`.
+- Name outline rows with `data-name="..."`, or set their kind with `data-kind="..."`.
+
+**It's not your compiled app.** Apple's simulator and SwiftUI previews only run on a Mac, so the lookalike is the next best thing. When the SwiftUI code changes, update the lookalike to match (an AI coding assistant is good at keeping the two in step), and use **Run on iPhone** to see the real app.
+
+## Commands and settings
+
+| Command | What it does |
+| --- | --- |
+| **iPhone Preview: Open Preview** | Opens the panel beside the editor |
+| **iPhone Preview: Run on iPhone (xtool dev)** | Builds, signs and installs the app on your iPhone. Runs your `xtool dev: run on iPhone` task if the project has one, otherwise `xtool dev` in the project folder |
+| **iPhone Preview: Edit Preview Screen** | Opens `.preview/screen.html` |
+
+`iphonePreview.openOnStartup` (default `true`): open the panel when an xtool project opens.
+
+## Requirements
+
+- [xtool](https://github.com/xtool-org/xtool) on the `PATH` where the project runs (WSL or Linux), set up with `xtool setup`
+- An iPhone and an Apple ID for **Run on iPhone**. With a free Apple ID, apps expire after 7 days; run again to refresh them.
+
+Not affiliated with Apple or the xtool project. MIT licensed; source and issues on [GitHub](https://github.com/Ayaan-M-Khan/XCode-VS).

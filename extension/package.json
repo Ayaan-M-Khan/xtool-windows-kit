@@ -1,19 +1,29 @@
 {
   "name": "iphone-preview",
   "displayName": "iPhone Preview",
-  "description": "A phone-shaped preview panel beside the editor for xtool projects, plus a Run on iPhone button.",
-  "version": "0.3.0",
-  "publisher": "local",
-  "private": true,
+  "description": "An Xcode-style canvas for xtool iPhone apps beside your code: outline, phone frame, inspector and a Run on iPhone button. For Windows (WSL) and Linux.",
+  "version": "0.3.1",
+  "publisher": "ayaan-m-khan",
   "license": "MIT",
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "color": "#1E1F23",
+    "theme": "dark"
+  },
+  "pricing": "Free",
   "repository": {
     "type": "git",
     "url": "https://github.com/Ayaan-M-Khan/XCode-VS"
   },
+  "homepage": "https://github.com/Ayaan-M-Khan/XCode-VS#readme",
+  "bugs": {
+    "url": "https://github.com/Ayaan-M-Khan/XCode-VS/issues"
+  },
   "engines": {
     "vscode": "^1.100.0"
   },
-  "categories": ["Other"],
+  "categories": ["Visualization", "Other"],
+  "keywords": ["xtool", "ios", "iphone", "swift", "swiftui", "preview", "canvas", "xcode", "wsl", "windows"],
   "extensionKind": ["workspace", "ui"],
   "main": "./extension.js",
   "activationEvents": [
