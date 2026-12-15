@@ -1,2 +1,4 @@
 version: 1
 bundleID: com.example.GymTracker
+infoPath: Info.plist
+entitlementsPath: GymTracker.entitlements
