@@ -1,5 +1,8 @@
 # XCode-VS
 
+[![VS Code Marketplace version](https://vsmarketplacebadges.dev/version-short/AyaanKhan.iphone-preview.svg)](https://marketplace.visualstudio.com/items?itemName=AyaanKhan.iphone-preview)
+[![VS Code Marketplace installs](https://vsmarketplacebadges.dev/installs-short/AyaanKhan.iphone-preview.svg)](https://marketplace.visualstudio.com/items?itemName=AyaanKhan.iphone-preview)
+
 **Xcode-style iPhone development for VS Code on Windows.** Build iPhone apps on a Windows PC, no Mac: one setup script for [xtool](https://github.com/xtool-org/xtool) in WSL, a reliable iPhone connection, and a VS Code panel that shows a phone-shaped preview beside your code.
 
 ![The iPhone Preview panel in VS Code's dark theme: an outline of the GymTracker screen on the left, an iPhone 17 Pro frame showing the Today tab with the "Push Day" title selected, and the inspector on the right showing its font, colour and frame](docs/preview-dark.png)
