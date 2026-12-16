@@ -6,11 +6,29 @@ An Xcode-style canvas for [xtool](https://github.com/xtool-org/xtool) iPhone app
 
 ## Features
 
+### Library: drag views onto the phone
+
+Click **+** in the toolbar (Ctrl+Shift+L) and drag a view (Text, Button, Toggle, Slider, a stack, a card, ...) onto the phone. A blue line shows where it will go. Drop it, and the SwiftUI code is added to your project at the matching place, selected in the editor, and shown on the phone. **Undo** takes it out again.
+
+The code always lands somewhere that compiles: beside the view you dropped on, or beside the view around it when that spot would break the code. Snippets use `.constant(…)` bindings, so they build straight away.
+
+![Dragging a Toggle from the Library onto the phone: a blue line under "Connect Apple Health" shows where it will be added](https://raw.githubusercontent.com/Ayaan-M-Khan/XCode-VS/main/docs/library-drag.png)
+
+### Link to code, highlighted in blue
+
+Point at an element on the phone and its SwiftUI code lights up blue in the editor, with a `File.swift:line` tag on the element. Select it to open the code; double-click to jump into it. The other way round works too: put the cursor in a view, or hover over one, and the matching elements light up blue on the phone.
+
+![The selected "Connect Apple Health" text tagged TodayView.swift:98 with its code in the inspector, a hovered title tagged WorkoutPlan.swift:38, and the Connect button outlined in blue because the editor's cursor is in its code](https://raw.githubusercontent.com/Ayaan-M-Khan/XCode-VS/main/docs/link-to-code.png)
+
+Elements are matched to code by their text, including interpolated text such as `"Goal \(minutes) min"`, and by the texts around them. To link an element by hand, add `data-swift="Text(\"Exact code\")"` to it in `screen.html`.
+
+### The canvas
+
 - **Toolbar**: Run (`xtool dev`), the app and device, and an activity area that shows build and install progress.
 - **Outline** (left): the screen's elements as a SwiftUI-style tree (VStack, Text, Button, List, ...), with a filter. Click a row to select it.
 - **Canvas**: an iPhone frame (iPhone 17 Pro, 17 Pro Max or SE) on a dotted canvas, with zoom and fit.
 - **Live / Selectable**: Live lets you tap through the screen; Selectable lets you click elements to select them, with Xcode-style handles.
-- **Inspector** (right): the selection's text, font, colours, background, corner radius and frame (read-only).
+- **Inspector** (right): the selection's code, text, font, colours, background, corner radius and frame (read-only).
 - **Resizable panels**: drag the divider beside the outline or inspector to resize it, drag it to the edge to close the panel, and double-click it to reset. Widths are remembered.
 - **Light / Dark** for the phone screen. The panel itself follows your VS Code theme, and the outline and inspector hide on narrow panels.
 
@@ -31,6 +49,7 @@ The panel shows `.preview/screen.html`: a clickable HTML lookalike of your app's
 - Use the iOS system colours (`--ios-bg`, `--ios-card`, `--ios-label`, `--ios-secondary`, `--ios-separator`, `--ios-blue`, `--ios-green`, `--ios-red`, `--ios-orange`, ...) so the screen follows the Light/Dark switch.
 - Store data with `window.preview.get(key, fallback)` and `window.preview.set(key, value)`.
 - Name outline rows with `data-name="..."`, or set their kind with `data-kind="..."`.
+- Link an element to its SwiftUI code with `data-swift="..."` (the start of the code), when its text alone doesn't find it.
 
 **It's not your compiled app.** Apple's simulator and SwiftUI previews only run on a Mac, so the lookalike is the next best thing. When the SwiftUI code changes, update the lookalike to match (an AI coding assistant is good at keeping the two in step), and use **Run on iPhone** to see the real app.
 
@@ -41,6 +60,8 @@ The panel shows `.preview/screen.html`: a clickable HTML lookalike of your app's
 | **iPhone Preview: Open Preview** | Opens the panel beside the editor |
 | **iPhone Preview: Run on iPhone (xtool dev)** | Builds, signs and installs the app on your iPhone. Runs your `xtool dev: run on iPhone` task if the project has one, otherwise `xtool dev` in the project folder |
 | **iPhone Preview: Edit Preview Screen** | Opens `.preview/screen.html` |
+| **iPhone Preview: Show Library** | Opens the Library of SwiftUI views (Ctrl+Shift+L in the panel) |
+| **iPhone Preview: Show in iPhone Preview** | Highlights the elements for the SwiftUI view at the cursor (also in the editor's right-click menu) |
 
 `iphonePreview.openOnStartup` (default `true`): open the panel when an xtool project opens.
 

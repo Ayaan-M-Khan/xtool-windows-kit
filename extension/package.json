@@ -1,8 +1,8 @@
 {
   "name": "iphone-preview",
   "displayName": "iPhone Preview",
-  "description": "An Xcode-style canvas for xtool iPhone apps beside your code: outline, phone frame, inspector and a Run on iPhone button. For Windows (WSL) and Linux.",
-  "version": "0.3.2",
+  "description": "An Xcode-style canvas for xtool iPhone apps beside your code: drag SwiftUI views from a Library onto the phone, see preview and code linked in blue, plus outline, inspector and a Run on iPhone button. For Windows (WSL) and Linux.",
+  "version": "0.4.0",
   "publisher": "AyaanKhan",
   "license": "MIT",
   "icon": "images/icon.png",
@@ -23,7 +23,7 @@
     "vscode": "^1.100.0"
   },
   "categories": ["Visualization", "Other"],
-  "keywords": ["xtool", "ios", "iphone", "swift", "swiftui", "preview", "canvas", "xcode", "wsl", "windows"],
+  "keywords": ["xtool", "ios", "iphone", "swift", "swiftui", "preview", "canvas", "xcode", "library", "drag and drop", "wsl", "windows"],
   "extensionKind": ["workspace", "ui"],
   "main": "./extension.js",
   "activationEvents": [
@@ -34,11 +34,22 @@
     "commands": [
       { "command": "iphonePreview.open", "title": "Open Preview", "category": "iPhone Preview", "icon": "$(device-mobile)" },
       { "command": "iphonePreview.run", "title": "Run on iPhone (xtool dev)", "category": "iPhone Preview", "icon": "$(play)" },
-      { "command": "iphonePreview.editScreen", "title": "Edit Preview Screen", "category": "iPhone Preview" }
+      { "command": "iphonePreview.editScreen", "title": "Edit Preview Screen", "category": "iPhone Preview" },
+      { "command": "iphonePreview.showLibrary", "title": "Show Library", "category": "iPhone Preview", "icon": "$(add)" },
+      { "command": "iphonePreview.revealInPreview", "title": "Show in iPhone Preview", "category": "iPhone Preview" }
+    ],
+    "keybindings": [
+      { "command": "iphonePreview.showLibrary", "key": "ctrl+shift+l", "mac": "cmd+shift+l", "when": "activeWebviewPanelId == iphonePreview" }
     ],
     "menus": {
       "editor/title": [
         { "command": "iphonePreview.open", "when": "resourceExtname == .swift", "group": "navigation" }
+      ],
+      "editor/context": [
+        { "command": "iphonePreview.revealInPreview", "when": "resourceExtname == .swift", "group": "navigation@90" }
+      ],
+      "commandPalette": [
+        { "command": "iphonePreview.revealInPreview", "when": "resourceExtname == .swift" }
       ]
     },
     "configuration": {

@@ -81,13 +81,21 @@ Apple's simulator and SwiftUI previews only run on a Mac, so there's no iPhone s
 - **Outline** (left): the screen as a SwiftUI-style tree.
 - **Canvas:** an iPhone 17 Pro, 17 Pro Max or SE frame, with zoom.
 - **Live / Selectable:** tap through the app, or click elements to select them.
-- **Inspector** (right): the selected element's text, font, colours and frame.
+- **Inspector** (right): the selected element's code, text, font, colours and frame.
 
 Drag the divider beside the outline or inspector to resize it. Drag a panel to the edge to close it, or double-click a divider to reset it.
 
 ![The iPhone Preview panel mid-resize: the outline's divider is highlighted in blue and dragged wider so the outline's rows show in full, with "Pull Day" selected on the phone and its font, colour and frame in the inspector](docs/preview-resize.png)
 
 The panel follows your VS Code theme, and the phone has its own Light/Dark switch.
+
+**Library.** Click **+** in the panel's toolbar and drag a SwiftUI view (Text, Button, Toggle, Slider, a stack, a card, ...) onto the phone. A blue line shows where it goes, and the code is added to your Swift file at that spot, somewhere it compiles.
+
+![Dragging a Toggle from the Library onto the phone: a blue line under "Connect Apple Health" shows where it will be added](docs/library-drag.png)
+
+**Link to code.** Point at an element on the phone and its SwiftUI code is highlighted in blue in the editor, with a `File.swift:line` tag on the element. Put the cursor in your Swift code and the matching elements are highlighted on the phone. Double-click an element to jump to its code.
+
+![The selected "Connect Apple Health" text tagged TodayView.swift:98 with its code in the inspector, a hovered title tagged WorkoutPlan.swift:38, and the Connect button outlined in blue because the editor's cursor is in its code](docs/link-to-code.png)
 
 ![The iPhone Preview panel in VS Code's light theme, showing GymTracker's Calendar tab with the phone screen in dark mode](docs/preview-light.png)
 

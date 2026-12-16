@@ -1,14 +1,329 @@
 'use strict';
 const vscode = require('vscode');
+const swiftlink = require('./lib/swiftlink');
+const { LIBRARY } = require('./lib/library');
 
 const TASK_LABEL = 'xtool dev: run on iPhone';
 const SCREEN_GLOB = '**/.preview/screen.html';
+const SWIFT_GLOB = '**/*.swift';
+const SWIFT_EXCLUDE = '**/{.build,.swiftpm,node_modules,Packages,DerivedData}/**';
 
 /** @type {vscode.WebviewPanel | undefined} */
 let panel;
 let runState = 'idle'; // idle | running | done | failed
 
+// ---------- Swift index: every .swift file in the workspace, parsed on demand and cached ----------
+let swiftUrisPromise = null;
+const indexCache = new Map(); // uri string -> { key, uri, stamp, index }
+
+function swiftUris() {
+  if (!swiftUrisPromise) swiftUrisPromise = vscode.workspace.findFiles(SWIFT_GLOB, SWIFT_EXCLUDE, 400);
+  return swiftUrisPromise;
+}
+function openDoc(uri) {
+  const k = uri.toString();
+  return vscode.workspace.textDocuments.find((d) => d.uri.toString() === k);
+}
+async function loadIndex(uri) {
+  const key = uri.toString();
+  const doc = openDoc(uri);
+  const stamp = doc ? 'doc' + doc.version : 'disk';
+  const hit = indexCache.get(key);
+  if (hit && hit.stamp === stamp) return hit;
+  let text;
+  try { text = doc ? doc.getText() : Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8'); }
+  catch (_) { return null; }
+  const entry = { key, uri, stamp, index: swiftlink.indexFile(text) };
+  indexCache.set(key, entry);
+  return entry;
+}
+async function allIndexes() {
+  const uris = await swiftUris();
+  return (await Promise.all(uris.map(loadIndex))).filter(Boolean);
+}
+function activeSwiftKey() {
+  const ed = vscode.window.activeTextEditor;
+  if (ed && ed.document.fileName.endsWith('.swift')) return ed.document.uri.toString();
+  const vis = vscode.window.visibleTextEditors.find((e) => e.document.fileName.endsWith('.swift'));
+  return vis ? vis.document.uri.toString() : undefined;
+}
+function posAt(text, offset) {
+  let line = 0, ls = 0;
+  for (let i = text.indexOf('\n'); i >= 0 && i < offset; i = text.indexOf('\n', i + 1)) { line++; ls = i + 1; }
+  return new vscode.Position(line, offset - ls);
+}
+function rangeIn(text, start, end) { return new vscode.Range(posAt(text, start), posAt(text, end)); }
+function shortName(uri) { return vscode.workspace.asRelativePath(uri, false).split('/').pop(); }
+
+// ---------- blue link highlights in the editor ----------
+let decoHover, decoSelect, decoCode;
+const links = { hover: null, select: null, code: null }; // { key, range }
+
+function makeDecorations() {
+  const ruler = { overviewRulerColor: 'rgba(10,132,255,0.9)', overviewRulerLane: vscode.OverviewRulerLane.Full, rangeBehavior: vscode.DecorationRangeBehavior.ClosedClosed };
+  decoHover = vscode.window.createTextEditorDecorationType(Object.assign({ backgroundColor: 'rgba(10,132,255,0.16)', borderRadius: '2px' }, ruler));
+  decoSelect = vscode.window.createTextEditorDecorationType(Object.assign({
+    backgroundColor: 'rgba(10,132,255,0.26)', borderRadius: '2px',
+    gutterIconPath: vscode.Uri.parse('data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect x="6" y="1" width="4" height="14" rx="2" fill="#0a84ff"/></svg>')),
+    gutterIconSize: 'contain'
+  }, ruler));
+  decoCode = vscode.window.createTextEditorDecorationType(Object.assign({ backgroundColor: 'rgba(10,132,255,0.12)', borderRadius: '2px' }, ruler));
+}
+function decoFor(kind) { return kind === 'hover' ? decoHover : kind === 'select' ? decoSelect : decoCode; }
+function paintLinks() {
+  for (const ed of vscode.window.visibleTextEditors) {
+    const k = ed.document.uri.toString();
+    for (const kind of Object.keys(links)) {
+      const l = links[kind];
+      ed.setDecorations(decoFor(kind), l && l.key === k ? [l.range] : []);
+    }
+  }
+}
+function setLink(kind, link) { links[kind] = link; paintLinks(); }
+
+let ignoreSelectionUntil = 0;
+async function revealLink(link, { open, focus }) {
+  let ed = vscode.window.visibleTextEditors.find((e) => e.document.uri.toString() === link.key);
+  if (!ed && open) {
+    ed = await vscode.window.showTextDocument(vscode.Uri.parse(link.key), { viewColumn: vscode.ViewColumn.One, preserveFocus: !focus, preview: true });
+  }
+  if (!ed) return;
+  if (focus) {
+    ignoreSelectionUntil = Date.now() + 400;
+    ed.selection = new vscode.Selection(link.range.start, link.range.start);
+  }
+  ed.revealRange(link.range, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+  paintLinks();
+}
+
+// Preview element description -> { key, range, file, line, code, node, entry }
+async function resolveDesc(desc) {
+  if (!desc) return null;
+  const files = await allIndexes();
+  const r = swiftlink.resolve(desc, files, activeSwiftKey());
+  if (!r) return null;
+  const entry = files.find((f) => f.key === r.key);
+  const text = entry.index.text;
+  const range = rangeIn(text, r.start, r.end);
+  const lines = text.slice(swiftlink.lineStart(text, r.start), r.end).split(/\r?\n/).slice(0, 5);
+  const pad = Math.min.apply(null, lines.filter((l) => l.trim()).map((l) => /^\s*/.exec(l)[0].length));
+  const code = lines.map((l) => l.slice(pad)).join('\n') + (text.slice(r.start, r.end).split('\n').length > 5 ? '\n…' : '');
+  return { key: r.key, range, file: shortName(entry.uri), line: range.start.line + 1, code, node: r.node, entry, how: r.how };
+}
+
+// ---------- webview messages ----------
+async function onMessage(m) {
+  if (!m || !panel) return;
+  try {
+    switch (m.type) {
+      case 'run': return runOnIphone();
+      case 'edit': return editScreen();
+      case 'link': {
+        const kind = m.mode === 'select' ? 'select' : 'hover';
+        if (!m.desc) { setLink(kind, null); return; }
+        const r = await resolveDesc(m.desc);
+        setLink(kind, r && { key: r.key, range: r.range });
+        if (r) await revealLink(r, { open: kind === 'select' && m.open !== false, focus: false });
+        post({ type: 'linkResult', id: m.id, mode: kind, found: !!r, file: r && r.file, line: r && r.line, code: r && r.code });
+        return;
+      }
+      case 'reveal': {
+        const r = await resolveDesc(m.desc);
+        if (!r) { vscode.window.setStatusBarMessage('iPhone Preview: no matching SwiftUI code for that element', 3000); return; }
+        setLink('select', { key: r.key, range: r.range });
+        await revealLink(r, { open: true, focus: true });
+        return;
+      }
+      case 'drop': return handleDrop(m);
+      case 'undoDrop': return undoDrop();
+    }
+  } catch (err) {
+    console.error('[iPhone Preview]', err);
+    if (m.type === 'drop') post({ type: 'dropResult', reqId: m.reqId, ok: false, message: String(err && err.message || err) });
+  }
+}
+function post(msg) { if (panel) panel.webview.postMessage(msg); }
+
+// ---------- Library drops: insert the snippet into Swift (and the HTML lookalike) ----------
+let lastDrop = null;
+
+async function handleDrop(m) {
+  const item = LIBRARY.find((i) => i.id === m.itemId);
+  if (!item) return;
+  const files = await allIndexes();
+  if (!files.length) {
+    post({ type: 'dropResult', reqId: m.reqId, ok: false, message: 'No .swift files in this workspace.' });
+    return;
+  }
+  const prefer = activeSwiftKey();
+  let plan = null, entry = null;
+  const targets = Array.isArray(m.targets) ? m.targets : [];
+  for (let i = 0; i < targets.length && !plan; i++) {
+    const r = swiftlink.resolve(targets[i], files, prefer);
+    if (!r || !r.node) continue;
+    entry = files.find((f) => f.key === r.key);
+    // The element itself: before/after/inside as dropped. An outer element: add the snippet at the end of it.
+    plan = swiftlink.planDrop(entry.index, r.node, i === 0 ? m.placement : 'inside', item.swift);
+  }
+  if (!plan) {
+    // Nothing on screen links to code: add it to the end of the main view in the Swift file you have open, else ContentView.
+    const order = files.slice().sort((a, b) => rank(b) - rank(a));
+    function rank(f) { return (f.key === prefer ? 4 : 0) + (/ContentView\.swift$/.test(f.key) ? 2 : 0) + (/var\s+body\s*:\s*some\s+View/.test(f.index.text) ? 1 : 0); }
+    for (const f of order) {
+      const t = swiftlink.bodyTarget(f.index);
+      if (!t) continue;
+      plan = swiftlink.planDrop(f.index, t.node, t.placement, item.swift);
+      if (plan) { entry = f; break; }
+    }
+  }
+  if (!plan) {
+    post({ type: 'dropResult', reqId: m.reqId, ok: false, message: 'Could not find a SwiftUI view to add it to.' });
+    return;
+  }
+
+  const uri = entry.uri;
+  const doc = await vscode.workspace.openTextDocument(uri);
+  if (doc.getText() !== entry.index.text) {
+    post({ type: 'dropResult', reqId: m.reqId, ok: false, message: shortName(uri) + ' changed while dropping. Try again.' });
+    return;
+  }
+  const edit = new vscode.WorkspaceEdit();
+  edit.insert(uri, doc.positionAt(plan.offset), plan.insert);
+  if (!(await vscode.workspace.applyEdit(edit))) {
+    post({ type: 'dropResult', reqId: m.reqId, ok: false, message: 'VS Code refused the edit to ' + shortName(uri) + '.' });
+    return;
+  }
+  const snippetRange = new vscode.Range(doc.positionAt(plan.snippetStart), doc.positionAt(plan.snippetEnd));
+  const inserted = { uri, start: plan.offset, text: plan.insert };
+
+  // The HTML lookalike: add the item's HTML next to the element it was dropped on, when that element can be found in screen.html.
+  let html = null;
+  if (m.htmlAnchor && (m.placement === 'before' || m.placement === 'after')) html = await insertHtml(m.htmlAnchor, m.placement, item, shortName(uri));
+
+  lastDrop = { swift: inserted, html, name: item.name };
+  setLink('select', { key: uri.toString(), range: snippetRange });
+  const ed = await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One, preserveFocus: true, preview: false });
+  ignoreSelectionUntil = Date.now() + 400;
+  ed.selection = new vscode.Selection(snippetRange.start, snippetRange.end);
+  ed.revealRange(snippetRange, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
+  paintLinks();
+  post({
+    type: 'dropResult', reqId: m.reqId, ok: true, name: item.name, file: shortName(uri), line: snippetRange.start.line + 1,
+    htmlWritten: !!html, html: item.html, swift: item.swift, swiftFile: shortName(uri), placement: plan.placement
+  });
+}
+
+async function insertHtml(anchor, placement, item, swiftFile) {
+  const uri = await findScreen();
+  if (!uri) return null;
+  const doc = openDoc(uri);
+  if (doc && doc.isDirty) return null; // don't touch a screen.html with unsaved edits
+  const before = Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('utf8');
+  const at = findHtmlElement(before, anchor.text);
+  if (!at) return null;
+  const firstLine = item.swift.split('\n')[0];
+  const tagged = item.html.replace(/^<(\w+)/, (s) => s + ' data-swift="' + escapeHtml(firstLine) + '" data-swift-file="' + escapeHtml(swiftFile) + '"');
+  const offset = placement === 'before' ? at.start : at.end;
+  const next = before.slice(0, offset) + tagged + before.slice(offset);
+  await vscode.workspace.fs.writeFile(uri, Buffer.from(next, 'utf8'));
+  return { uri, before, after: next };
+}
+
+// The element in screen.html whose whole text is `text`, outside <script>/<style>: { start, end } or null when not exactly one.
+function findHtmlElement(src, text) {
+  const t = String(text || '').trim();
+  if (!t || t.length > 200) return null;
+  const skip = [];
+  for (const m of src.matchAll(/<(script|style)\b[\s\S]*?<\/\1>/gi)) skip.push([m.index, m.index + m[0].length]);
+  const variants = [t, escapeHtml(t), t.replace(/&/g, '&amp;')];
+  const hits = [];
+  for (const v of new Set(variants)) {
+    const re = new RegExp('>\\s*' + v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*<', 'g');
+    for (const m of src.matchAll(re)) {
+      const gt = m.index;
+      if (skip.some(([a, b]) => gt >= a && gt < b)) continue;
+      const open = src.lastIndexOf('<', gt);
+      const tm = /^<([a-zA-Z][\w-]*)/.exec(src.slice(open));
+      const lt = m.index + m[0].length - 1;
+      if (!tm || !src.startsWith('</' + tm[1], lt)) continue;
+      const end = src.indexOf('>', lt) + 1;
+      if (!hits.some((h) => h.start === open)) hits.push({ start: open, end });
+    }
+  }
+  return hits.length === 1 ? hits[0] : null;
+}
+
+async function undoDrop() {
+  const d = lastDrop;
+  lastDrop = null;
+  if (!d) return;
+  const doc = await vscode.workspace.openTextDocument(d.swift.uri);
+  const start = doc.positionAt(d.swift.start), end = doc.positionAt(d.swift.start + d.swift.text.length);
+  let ok = doc.getText(new vscode.Range(start, end)) === d.swift.text;
+  if (ok) {
+    const edit = new vscode.WorkspaceEdit();
+    edit.delete(d.swift.uri, new vscode.Range(start, end));
+    ok = await vscode.workspace.applyEdit(edit);
+  }
+  if (d.html) {
+    const now = Buffer.from(await vscode.workspace.fs.readFile(d.html.uri)).toString('utf8');
+    if (now === d.html.after) await vscode.workspace.fs.writeFile(d.html.uri, Buffer.from(d.html.before, 'utf8'));
+  }
+  setLink('select', null);
+  post({ type: 'undoResult', ok, name: d.name });
+  if (!ok) vscode.window.showWarningMessage(`Couldn't undo the ${d.name}: the code around it has changed. Use Edit > Undo in the editor instead.`);
+}
+
+// ---------- code -> preview: the cursor or mouse in Swift code highlights the matching elements ----------
+async function codeFocus(doc, position, source) {
+  if (!panel || !doc.fileName.endsWith('.swift')) return;
+  const entry = await loadIndex(doc.uri);
+  if (!entry) return;
+  const f = swiftlink.focusAt(entry.index, doc.offsetAt(position));
+  if (!f || (!f.texts.length && !f.patterns.length)) {
+    if (source === 'cursor') { setLink('code', null); post({ type: 'codeFocus', source, clear: true }); }
+    return;
+  }
+  const range = new vscode.Range(doc.positionAt(f.start), doc.positionAt(f.end));
+  setLink('code', { key: doc.uri.toString(), range });
+  post({ type: 'codeFocus', source, name: f.name, leaf: f.leaf, texts: f.texts, patterns: f.patterns, file: shortName(doc.uri), line: range.start.line + 1 });
+}
+
 function activate(context) {
+  makeDecorations();
+  const swiftWatcher = vscode.workspace.createFileSystemWatcher(SWIFT_GLOB);
+  const forget = (uri) => { indexCache.delete(uri.toString()); };
+  swiftWatcher.onDidChange(forget);
+  swiftWatcher.onDidCreate(() => { swiftUrisPromise = null; });
+  swiftWatcher.onDidDelete((uri) => { forget(uri); swiftUrisPromise = null; });
+  context.subscriptions.push(
+    swiftWatcher, decoHover, decoSelect, decoCode,
+    vscode.window.onDidChangeVisibleTextEditors(paintLinks),
+    vscode.workspace.onDidChangeTextDocument((e) => {
+      if (!e.document.fileName.endsWith('.swift') || !e.contentChanges.length) return;
+      // Ranges move when you type: drop the highlights in that file rather than show them in the wrong place.
+      const k = e.document.uri.toString();
+      let changed = false;
+      for (const kind of Object.keys(links)) if (links[kind] && links[kind].key === k && !(kind === 'select' && Date.now() < ignoreSelectionUntil)) { links[kind] = null; changed = true; }
+      if (changed) paintLinks();
+    }),
+    vscode.window.onDidChangeTextEditorSelection((e) => {
+      if (!panel || Date.now() < ignoreSelectionUntil) return;
+      if (e.kind === vscode.TextEditorSelectionChangeKind.Command) return;
+      codeFocus(e.textEditor.document, e.selections[0].active, 'cursor');
+    }),
+    vscode.languages.registerHoverProvider([{ language: 'swift' }, { pattern: '**/*.swift' }], {
+      provideHover(doc, position) { codeFocus(doc, position, 'hover'); return undefined; }
+    }),
+    vscode.commands.registerCommand('iphonePreview.showLibrary', async () => { openPanel(); post({ type: 'showLibrary' }); }),
+    vscode.commands.registerCommand('iphonePreview.revealInPreview', () => {
+      const ed = vscode.window.activeTextEditor;
+      if (!ed) return;
+      openPanel();
+      codeFocus(ed.document, ed.selection.active, 'reveal');
+    })
+  );
+
   const previewItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   previewItem.text = '$(device-mobile) iPhone Preview';
   previewItem.tooltip = 'Show the phone preview beside the editor';
@@ -62,11 +377,8 @@ function openPanel() {
     { enableScripts: true, retainContextWhenHidden: true }
   );
   panel.iconPath = new vscode.ThemeIcon('device-mobile');
-  panel.onDidDispose(() => { panel = undefined; });
-  panel.webview.onDidReceiveMessage((m) => {
-    if (m && m.type === 'run') runOnIphone();
-    else if (m && m.type === 'edit') editScreen();
-  });
+  panel.onDidDispose(() => { panel = undefined; links.hover = links.select = links.code = null; paintLinks(); });
+  panel.webview.onDidReceiveMessage(onMessage);
   refresh();
 }
 
@@ -146,6 +458,10 @@ const ICON = {
   filter: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.2"><circle cx="6" cy="6" r="5.2"/><path d="M3.3 4.6h5.4M4.2 6.4h3.6M5.1 8.2h1.8" stroke-linecap="round"/></svg>',
   check: '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 5.2l2.3 2.3 4.7-5"/></svg>',
   warning: '<svg width="13" height="12" viewBox="0 0 13 12"><path d="M6.5.8l5.9 10.4H.6z" fill="#ffcc00"/><path d="M6.5 4.3v3.2M6.5 9.1v.1" stroke="#000" stroke-width="1.3" stroke-linecap="round"/></svg>',
+  plus: '<svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6.5 1.2v10.6M1.2 6.5h10.6"/></svg>',
+  link: '<svg width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M6.6 9.4l2.8-4.8"/><path d="M5.3 6.3L3.9 8.7a2.4 2.4 0 0 0 4.2 2.4l1.4-2.4"/><path d="M10.7 7.7l1.4-2.4a2.4 2.4 0 0 0-4.2-2.4L6.5 5.3"/></svg>',
+  search: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><circle cx="5" cy="5" r="3.9"/><path d="M8 8l3.2 3.2"/></svg>',
+  code: '<svg width="14" height="12" viewBox="0 0 14 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.3 2.5L1 6l3.3 3.5M9.7 2.5L13 6l-3.3 3.5"/></svg>',
   entry: '<svg width="66" height="16" viewBox="0 0 66 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8h60M55 2l7 6-7 6"/></svg>'
 };
 
@@ -218,7 +534,7 @@ function frameHtml(body, state, project) {
   .filterbar input { width:100%; box-sizing:border-box; height:22px; border-radius:11px; border:1px solid var(--fieldline); background:var(--field); color:var(--text); padding:0 8px 0 24px; font:inherit; outline:none; }
   .filterbar input:focus { border-color:var(--accent); }
 
-  .canvaswrap { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .canvaswrap { flex:1; min-width:0; display:flex; flex-direction:column; position:relative; }
   .canvas { flex:1; overflow:auto; position:relative; background-color:var(--canvas); background-image:radial-gradient(var(--dots) 1px, transparent 1.2px); background-size:18px 18px; }
   .stage { min-width:100%; min-height:100%; box-sizing:border-box; padding:36px 40px; display:flex; align-items:center; justify-content:center; width:max-content; }
   .scene { display:flex; align-items:center; flex:none; }
@@ -288,6 +604,61 @@ function frameHtml(body, state, project) {
   .app { flex:1; min-height:0; position:relative; display:flex; flex-direction:column; }
   .homebar { position:absolute; bottom:8px; left:50%; transform:translateX(-50%); width:139px; height:5px; border-radius:3px; background:var(--ios-label); z-index:20; }
   .pick { position:absolute; inset:0; z-index:40; cursor:default; }
+
+  /* ---- Links between the preview and the code: blue on both sides ---- */
+  .linkbox { position:absolute; pointer-events:none; z-index:58; box-sizing:border-box; border:1.5px solid var(--accent); background:rgba(10,132,255,.16); border-radius:3px; }
+  .linkbox.hovering { background:rgba(10,132,255,.1); border-style:dashed; }
+  .tag { position:absolute; z-index:62; pointer-events:none; transform:translateY(-100%); margin-top:-3px; max-width:260px; padding:1px 6px 1px 4px; border-radius:4px; background:var(--accent); color:#fff; font-size:10.5px; line-height:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:4px; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+  .tag svg { flex:none; }
+  .tag.miss { background:#636366; }
+  .hoverbox.linked { border-color:var(--accent); background:rgba(10,132,255,.14); }
+  .codesec pre { margin:2px 0 6px; padding:7px 8px; border-radius:6px; background:var(--field); border:1px solid var(--fieldline); font:11px/1.45 ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace; color:var(--text); white-space:pre; overflow:auto; max-height:110px; }
+  .codesec .where { display:flex; align-items:center; gap:6px; }
+  .codesec .where span { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text2); font-size:11px; }
+  .linkbtn { border:0; border-radius:5px; background:var(--accent); color:#fff; height:20px; padding:0 8px; cursor:pointer; font-size:11px; display:inline-flex; align-items:center; gap:5px; }
+  .linkbtn:hover { filter:brightness(1.1); }
+  .linkbtn.ghost { background:transparent; color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+
+  /* ---- Library ---- */
+  .lib { position:fixed; z-index:110; width:min(540px, calc(100vw - 16px)); height:min(380px, calc(100vh - 70px)); display:flex; flex-direction:column; background:var(--menu); border:1px solid var(--line); border-radius:10px; box-shadow:0 18px 44px var(--shadow); overflow:hidden; }
+  .lib.dragging { opacity:0; pointer-events:none; transition:opacity .12s; }
+  .lib-search { flex:none; position:relative; padding:8px; border-bottom:1px solid var(--line); }
+  .lib-search svg { position:absolute; left:17px; top:15px; color:var(--text2); }
+  .lib-search input { width:100%; box-sizing:border-box; height:24px; border-radius:6px; border:1px solid var(--fieldline); background:var(--field); color:var(--text); padding:0 8px 0 26px; font:inherit; outline:none; }
+  .lib-search input:focus { border-color:var(--accent); box-shadow:0 0 0 2px rgba(10,132,255,.3); }
+  .lib-body { flex:1; min-height:0; display:grid; grid-template-columns:minmax(170px, 44%) minmax(0,1fr); }
+  .lib-list { overflow:auto; padding:4px 6px 8px; border-right:1px solid var(--line); }
+  .lib-group { padding:8px 6px 3px; font-size:10.5px; font-weight:700; color:var(--text2); text-transform:uppercase; letter-spacing:.04em; }
+  .lib-item { display:flex; align-items:center; gap:8px; height:30px; padding:0 8px; border-radius:6px; cursor:grab; touch-action:none; user-select:none; }
+  .lib-item:hover { background:var(--hover); }
+  .lib-item.sel { background:var(--sel); color:#fff; }
+  .lib-item .glyph { width:20px; height:20px; border-radius:5px; font-size:10px; }
+  .lib-detail { overflow:auto; padding:12px 14px; }
+  .lib-detail h3 { margin:0 0 4px; font-size:14px; }
+  .lib-detail p { margin:0 0 10px; color:var(--text2); line-height:1.45; }
+  .lib-detail pre { margin:0 0 10px; padding:8px 10px; border-radius:6px; background:var(--field); border:1px solid var(--fieldline); font:11px/1.5 ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .lib-detail .hint { font-size:11px; color:var(--text2); }
+  .lib-empty { padding:24px 12px; color:var(--text2); text-align:center; }
+  @media (max-width: 460px) { .lib-body { grid-template-columns:1fr; } .lib-detail { display:none; } .lib-list { border-right:0; } }
+
+  .ghost { position:fixed; z-index:130; pointer-events:none; display:flex; align-items:center; gap:7px; padding:5px 10px 5px 6px; border-radius:8px; background:var(--menu); border:1px solid var(--accent); box-shadow:0 10px 26px var(--shadow); font-weight:600; transform:translate(10px, 10px); }
+  .ghost .glyph { width:18px; height:18px; }
+  body.dragging-lib, body.dragging-lib * { cursor:copy !important; }
+  body.dragging-lib.nodrop, body.dragging-lib.nodrop * { cursor:no-drop !important; }
+  .dropline { position:absolute; z-index:64; pointer-events:none; background:var(--accent); border-radius:2px; box-shadow:0 0 0 1px rgba(255,255,255,.6); }
+  .dropline::before, .dropline::after { content:''; position:absolute; width:7px; height:7px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 1.5px #fff; }
+  .dropline.h { height:3px; } .dropline.h::before { left:-4px; top:-2px; } .dropline.h::after { right:-4px; top:-2px; }
+  .dropline.v { width:3px; } .dropline.v::before { top:-4px; left:-2px; } .dropline.v::after { bottom:-4px; left:-2px; }
+  .dropbox { position:absolute; z-index:63; pointer-events:none; box-sizing:border-box; border:2px dashed var(--accent); background:rgba(10,132,255,.1); border-radius:4px; }
+  .lib-new { animation:libnew 1.6s ease-out; }
+  @keyframes libnew { 0%, 40% { box-shadow:0 0 0 2px #0a84ff, 0 0 0 6px rgba(10,132,255,.35); } 100% { box-shadow:0 0 0 2px rgba(10,132,255,0), 0 0 0 6px rgba(10,132,255,0); } }
+
+  .toast { position:absolute; left:50%; bottom:40px; transform:translateX(-50%); z-index:90; width:max-content; max-width:calc(100% - 24px); box-sizing:border-box; display:flex; align-items:center; gap:10px; padding:7px 8px 7px 12px; border-radius:9px; background:var(--menu); border:1px solid var(--line); box-shadow:0 8px 24px var(--shadow); }
+  .toast .tt { min-width:0; }
+  .toast .tt b { font-weight:600; }
+  .toast .tt small { display:block; color:var(--text2); font-size:11px; }
+  .toast.err { border-color:#ff453a; }
+  .toast button { flex:none; }
   .missing { padding:140px 34px; text-align:center; color:var(--ios-secondary); line-height:1.45; }
 </style>
 <script>
@@ -309,6 +680,7 @@ function frameHtml(body, state, project) {
       <div class="scheme"><span class="appicon"></span>${p}<span class="chev">${ICON.chevron}</span>${ICON.phone}<span>iPhone</span></div>
       <div class="act" id="act"></div>
     </div>
+    <button class="ibtn" id="libBtn" title="Library (Ctrl+Shift+L): drag views onto the phone to add them to your code">${ICON.plus}</button>
     <button class="ibtn" id="toggleRight" title="Show or hide the inspector">${ICON.sidebarRight}</button>
   </header>
   <nav class="jump" id="jump"></nav>
@@ -348,6 +720,13 @@ ${body}
           </div>
         </div>
         <div class="hoverbox" id="hoverBox" hidden></div>
+        <div id="linkLayer"></div>
+        <div class="tag" id="hoverTag" hidden></div>
+        <div class="tag" id="selTag" hidden></div>
+        <div class="tag" id="codeTag" hidden></div>
+        <div class="dropbox" id="dropBox" hidden></div>
+        <div class="dropline" id="dropLine" hidden></div>
+        <div class="tag" id="dropTag" hidden></div>
         <div class="selbox" id="selBox" hidden><i style="left:-3px;top:-3px"></i><i style="left:calc(50% - 3px);top:-3px"></i><i style="right:-3px;top:-3px"></i><i style="left:-3px;top:calc(50% - 3px)"></i><i style="right:-3px;top:calc(50% - 3px)"></i><i style="left:-3px;bottom:-3px"></i><i style="left:calc(50% - 3px);bottom:-3px"></i><i style="right:-3px;bottom:-3px"></i></div>
       </section>
       <footer class="canvasbar">
@@ -356,6 +735,7 @@ ${body}
           <button class="ibtn" id="modeSelect" title="Selectable: click elements to inspect them">${ICON.selectMode}</button>
         </div>
         <button class="ibtn" id="scheme" title="Color scheme: light or dark">${ICON.appearance}</button>
+        <button class="ibtn" id="linkBtn" title="Link to code: highlight the SwiftUI code for what you point at, and the other way round">${ICON.link}</button>
         <button class="ibtn devbtn" id="devBtn" title="Preview device">${ICON.phone}<span id="devName"></span></button>
         <span class="sp"></span>
         <button class="ibtn" id="zoomOut" title="Zoom out">${ICON.zoomOut}</button>
@@ -363,10 +743,15 @@ ${body}
         <button class="ibtn" id="zoomIn" title="Zoom in">${ICON.zoomIn}</button>
         <button class="ibtn" id="zoomFit" title="Zoom to fit">${ICON.fit}</button>
       </footer>
+      <div class="toast" id="toast" hidden></div>
     </div>
     <div class="sash" id="sashR" role="separator" aria-orientation="vertical" aria-label="Inspector width. Drag, or use the arrow keys; double-click to reset" tabindex="0"></div>
     <aside class="inspector" id="inspector"></aside>
   </div>
+</div>
+<div class="lib hidden" id="lib" role="dialog" aria-label="Library">
+  <div class="lib-search">${ICON.search}<input id="libQ" placeholder="Search views" spellcheck="false"></div>
+  <div class="lib-body"><div class="lib-list" id="libList"></div><div class="lib-detail" id="libDetail"></div></div>
 </div>
 
 <script>
@@ -387,6 +772,15 @@ ${body}
   var pick = $('pick'), selBox = $('selBox'), hoverBox = $('hoverBox');
   var selected = null, hovered = null;
   var collapsed = new WeakSet();
+  var ICON_LINK = ${JSON.stringify(ICON.link)};
+  var ICON_CODE = ${JSON.stringify(ICON.code)};
+  var ICON_PLUS = ${JSON.stringify(ICON.plus.replace('width="13" height="13"', 'width="9" height="9"'))};
+  var LIBRARY = ${JSON.stringify(LIBRARY).replace(/</g, '\\u003c')};
+  // Links to code: state shared by the hover/selection code, the drawing loop and the message handler.
+  var linkOn = store.get('__link', true);
+  var hoverLink = null, selLink = null, linkSeq = 0;
+  var codeMatches = [], codeLabel = '', codeSource = '', codeTimer = 0;
+  var libDrag = null, dropSpotNow = null;
 
   // ---------- device, scheme, clock ----------
   function deviceKey() { var d = store.get('__device', 'pro'); return DEVICES[d] ? d : 'pro'; }
@@ -550,6 +944,8 @@ ${body}
   function isShown(el) { var cs = getComputedStyle(el); return cs.display !== 'none' && cs.visibility !== 'hidden'; }
   function kids(el) {
     if (el.tagName.toLowerCase() === 'svg' || el.tagName === 'BUTTON') return [];
+    // A view marked as one control (data-kind="Toggle", "Slider"…) shows as one row, not its parts.
+    if (LEAF_KINDS && el.dataset && LEAF_KINDS[el.dataset.kind]) return [];
     var out = [];
     for (var i = 0; i < el.children.length; i++) {
       var c = el.children[i], t = c.tagName;
@@ -606,8 +1002,9 @@ ${body}
         var l = document.createElement('span'); l.className = 'lbl'; l.textContent = lbl;
         row.appendChild(tw); row.appendChild(g); row.appendChild(l);
         row.onclick = function () { select(el); };
-        row.onmouseenter = function () { hovered = el; };
-        row.onmouseleave = function () { hovered = null; };
+        row.ondblclick = function () { revealInCode(el); };
+        row.onmouseenter = function () { setHovered(el); };
+        row.onmouseleave = function () { setHovered(null); };
         tree.appendChild(row);
       }
       if (q || !collapsed.has(el)) for (var i = 0; i < ks.length; i++) walk(ks[i], depth + 1);
@@ -634,7 +1031,12 @@ ${body}
   }
 
   // ---------- selection & hover ----------
-  function select(el) { selected = el; buildOutline(); buildJump(); refreshInspector(); }
+  function select(el) {
+    var changed = el !== selected;
+    selected = el; buildOutline(); buildJump();
+    if (changed) { selLink = null; linkSelect(el); }
+    refreshInspector();
+  }
   function selectable(el) {
     while (el && el !== appRoot && !appRoot.contains(el)) return null;
     if (!el) return null;
@@ -648,9 +1050,10 @@ ${body}
     pick.style.pointerEvents = '';
     return el && appRoot.contains(el) ? selectable(el) : null;
   }
-  pick.addEventListener('mousemove', function (e) { hovered = elementAt(e.clientX, e.clientY); });
-  pick.addEventListener('mouseleave', function () { hovered = null; });
+  pick.addEventListener('mousemove', function (e) { if (!libDrag) setHovered(elementAt(e.clientX, e.clientY)); });
+  pick.addEventListener('mouseleave', function () { setHovered(null); });
   pick.addEventListener('click', function (e) { var el = elementAt(e.clientX, e.clientY); if (el) select(el); });
+  pick.addEventListener('dblclick', function (e) { var el = elementAt(e.clientX, e.clientY); if (el) revealInCode(el); });
   canvas.addEventListener('click', function (e) { if (e.target === canvas || e.target.classList.contains('stage')) select(null); });
 
   function place(box, el) {
@@ -663,9 +1066,34 @@ ${body}
     box.style.width = r.width + 'px';
     box.style.height = r.height + 'px';
   }
+  // A small blue label above a box: where in the code it links to.
+  function placeTag(tag, box, text, miss, icon) {
+    if (box.hidden || !text) { tag.hidden = true; return; }
+    tag.hidden = false;
+    if (tag.__t !== text) { tag.__t = text; tag.innerHTML = icon || ICON_LINK; tag.appendChild(document.createTextNode(text)); }
+    tag.classList.toggle('miss', !!miss);
+    tag.style.left = box.style.left;
+    tag.style.top = box.style.top;
+  }
+  var linkBoxes = [];
   (function frame() {
     place(selBox, selected);
-    place(hoverBox, hovered && hovered !== selected ? hovered : null);
+    var hv = hovered && hovered !== selected ? hovered : null;
+    place(hoverBox, hv);
+    var hl = hv && hoverLink && hoverLink.el === hv ? hoverLink : null;
+    hoverBox.classList.toggle('linked', !!(hl && hl.found));
+    placeTag($('hoverTag'), hoverBox, hl ? (hl.found ? hl.file + ':' + hl.line : 'No matching code') : '', hl && !hl.found);
+    var sl = selected && selLink && selLink.el === selected && selLink.found ? selLink : null;
+    placeTag($('selTag'), selBox, sl ? sl.file + ':' + sl.line : '');
+    // elements the code cursor / mouse points at
+    var shown = linkOn ? codeMatches : [];
+    while (linkBoxes.length < shown.length) { var b = document.createElement('div'); b.className = 'linkbox'; $('linkLayer').appendChild(b); linkBoxes.push(b); }
+    for (var i = 0; i < linkBoxes.length; i++) {
+      linkBoxes[i].classList.toggle('hovering', codeSource === 'hover');
+      place(linkBoxes[i], i < shown.length ? shown[i] : null);
+    }
+    placeTag($('codeTag'), linkBoxes.length && shown.length ? linkBoxes[0] : { hidden: true }, codeLabel);
+    placeDrop();
     requestAnimationFrame(frame);
   })();
 
@@ -721,6 +1149,26 @@ ${body}
     var el = selected, k = kind(el), cs = getComputedStyle(el), s = scale();
     var title = document.createElement('div'); title.className = 'insp-title'; title.textContent = k === 'Screen' ? PROJECT : k; insp.appendChild(title);
 
+    if (linkOn && el !== appRoot) {
+      var cs0 = document.createElement('div'); cs0.className = 'sec codesec';
+      var h0 = document.createElement('h4'); h0.textContent = 'Code'; cs0.appendChild(h0);
+      var sl = selLink && selLink.el === el ? selLink : null;
+      var where = document.createElement('div'); where.className = 'where';
+      var ws = document.createElement('span');
+      ws.textContent = !sl ? 'Looking for the SwiftUI code…' : sl.found ? sl.file + ', line ' + sl.line : 'No SwiftUI code matches this element. Add data-swift="…" to it in screen.html to link it.';
+      ws.style.whiteSpace = sl && !sl.found ? 'normal' : '';
+      where.appendChild(ws);
+      if (sl && sl.found) {
+        var go = document.createElement('button'); go.className = 'linkbtn'; go.innerHTML = ICON_CODE; go.appendChild(document.createTextNode('Show'));
+        go.title = 'Open the code in the editor (or double-click the element)';
+        go.onclick = function () { revealInCode(el); };
+        where.appendChild(go);
+      }
+      cs0.appendChild(where);
+      if (sl && sl.found && sl.code) { var pre = document.createElement('pre'); pre.textContent = sl.code; cs0.appendChild(pre); }
+      insp.appendChild(cs0);
+    }
+
     var text = ownText(el);
     if (text && k !== 'Screen' && kids(el).length === 0) {
       var fw = WEIGHTS[Math.round(parseInt(cs.fontWeight, 10) / 100) * 100] || cs.fontWeight;
@@ -748,10 +1196,10 @@ ${body}
       pair('Size', String(Math.round(r.width / s)), String(Math.round(r.height / s)), 'Width', 'Height')
     ]));
     var n = document.createElement('div'); n.className = 'note';
-    n.textContent = 'Read-only. These values come from the HTML lookalike; change the SwiftUI code to change the real app.';
+    n.textContent = 'Read-only. These values come from the HTML lookalike; change the SwiftUI code to change the real app. Drag views from the Library (+) onto the phone to add them.';
     insp.appendChild(n);
   }
-  setInterval(function () { if (selected) refreshInspector(); }, 700);
+  setInterval(function () { if (selected && !$('inspector').matches(':hover')) refreshInspector(); }, 700);
 
   // ---------- device menu ----------
   var menu = null;
@@ -780,7 +1228,14 @@ ${body}
     menu.style.top = (r.top - menu.offsetHeight - 6) + 'px';
   };
   document.addEventListener('click', function (e) { if (menu && !menu.contains(e.target)) closeMenu(); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMenu(); select(null); } });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if (libDrag) { endLibDrag(false); return; }
+      if (!$('lib').classList.contains('hidden')) { closeLibrary(); return; }
+      closeMenu(); select(null);
+    }
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'L' || e.key === 'l')) { e.preventDefault(); toggleLibrary(); }
+  });
 
   // ---------- run / activity ----------
   $('run').onclick = function () { vscode.postMessage({ type: 'run' }); };
@@ -793,11 +1248,354 @@ ${body}
     if (state === 'done') { var tm = document.createElement('span'); tm.textContent = '|  Today at ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); tm.style.opacity = '.75'; act.appendChild(tm); }
     $('run').disabled = state === 'running';
   }
-  window.addEventListener('message', function (e) { if (e.data && e.data.type === 'runStatus') showRun(e.data.state); });
+  window.addEventListener('message', function (e) {
+    var m = e.data || {};
+    if (m.type === 'runStatus') showRun(m.state);
+    else if (m.type === 'linkResult') onLinkResult(m);
+    else if (m.type === 'codeFocus') onCodeFocus(m);
+    else if (m.type === 'dropResult') onDropResult(m);
+    else if (m.type === 'undoResult') onUndoResult(m);
+    else if (m.type === 'showLibrary') openLibrary();
+  });
+
+  // ---------- links between the preview and the SwiftUI code ----------
+  var LEAF_KINDS = { Text: 1, Button: 1, Label: 1, Toggle: 1, TextField: 1, Slider: 1, Stepper: 1, ProgressView: 1, Image: 1, Circle: 1, RoundedRectangle: 1, Rectangle: 1, Divider: 1, Spacer: 1 };
+  function norm(s) { return String(s || '').replace(/\\s+/g, ' ').trim(); }
+  function isLeafish(el) { return kids(el).length === 0 || el.tagName === 'BUTTON' || !!LEAF_KINDS[el.dataset && el.dataset.kind]; }
+  function leafTexts(el, max) {
+    var out = [];
+    (function walk(n) {
+      if (out.length >= max) return;
+      var ks = kids(n);
+      if (!ks.length || n.tagName === 'BUTTON') { var t = norm(ownText(n)); if (t && t.length <= 200 && out.indexOf(t) < 0) out.push(t); return; }
+      for (var i = 0; i < ks.length; i++) walk(ks[i]);
+    })(el);
+    return out;
+  }
+  // What the host needs to find an element's code: its data-swift hint, its text, or the texts inside it.
+  function describe(el) {
+    if (!el || el === appRoot || !el.isConnected) return null;
+    var d = { kind: kind(el) };
+    var sw = el.getAttribute('data-swift'); if (sw) d.swift = sw;
+    var sf = el.getAttribute('data-swift-file'); if (sf) d.file = sf;
+    if (isLeafish(el)) {
+      var t = norm(ownText(el) || el.getAttribute('placeholder') || el.getAttribute('aria-label') || '');
+      if (t) d.text = t.slice(0, 200);
+      if (kids(el).length) d.parts = leafTexts(el, 6);
+      var cs = getComputedStyle(el);
+      if (parseFloat(cs.fontSize) >= 28 && parseInt(cs.fontWeight, 10) >= 600) d.role = 'title';
+      // Neighbouring texts, to tell apart two views in different files with the same text.
+      for (var a = el.parentElement, hops = 0; a && a !== appRoot && hops < 4; a = a.parentElement, hops++) {
+        var ctx = leafTexts(a, 10);
+        if (ctx.length > 1) { d.context = ctx; break; }
+      }
+    } else {
+      d.texts = leafTexts(el, 12);
+    }
+    return (d.swift || d.text || (d.parts && d.parts.length) || (d.texts && d.texts.length)) ? d : null;
+  }
+  var hoverTimer = 0, lastHoverSent;
+  function setHovered(el) {
+    hovered = el;
+    if (!linkOn || el === lastHoverSent) return;
+    lastHoverSent = el;
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(function () {
+      var d = el && el !== appRoot ? describe(el) : null;
+      var id = ++linkSeq;
+      hoverLink = el && d ? { el: el, id: id, pending: true } : (el ? { el: el, id: id, found: false } : null);
+      vscode.postMessage({ type: 'link', mode: 'hover', id: id, desc: d });
+    }, el ? 60 : 150);
+  }
+  function linkSelect(el) {
+    if (!linkOn) return;
+    var d = el ? describe(el) : null;
+    var id = ++linkSeq;
+    selLink = el ? (d ? { el: el, id: id, pending: true } : { el: el, id: id, found: false }) : null;
+    vscode.postMessage({ type: 'link', mode: 'select', id: id, desc: d, open: true });
+  }
+  function revealInCode(el) {
+    var d = describe(el);
+    if (d) vscode.postMessage({ type: 'reveal', desc: d });
+    else toast('No SwiftUI code matches this element.', 'Give it a data-swift="…" attribute in screen.html to link it.', null, true);
+  }
+  function onLinkResult(m) {
+    var target = m.mode === 'select' ? selLink : hoverLink;
+    if (!target || target.id !== m.id) return;
+    target.pending = false; target.found = m.found; target.file = m.file; target.line = m.line; target.code = m.code;
+    if (m.mode === 'select') refreshInspector();
+  }
+  function applyLink() {
+    $('linkBtn').classList.toggle('on', linkOn);
+    $('linkBtn').title = linkOn ? 'Link to code is on: pointing at an element highlights its SwiftUI code in blue, and the code highlights the element. Click to turn off.' : 'Link to code is off. Click to turn on.';
+  }
+  $('linkBtn').onclick = function () {
+    linkOn = !linkOn; store.set('__link', linkOn); applyLink();
+    hoverLink = selLink = null; lastHoverSent = undefined; codeMatches = [];
+    vscode.postMessage({ type: 'link', mode: 'hover', desc: null });
+    if (linkOn) linkSelect(selected); else vscode.postMessage({ type: 'link', mode: 'select', desc: null });
+    refreshInspector();
+  };
+
+  // Code -> preview: find the elements that show the texts of the SwiftUI view under the cursor.
+  function textMatcher(m) {
+    var res = [];
+    (m.patterns || []).forEach(function (p) { try { res.push(new RegExp(p)); } catch (_) {} });
+    var texts = m.texts || [];
+    return function (t) {
+      if (!t) return -1;
+      var bare = t.replace(/^[^\\p{L}\\p{N}]+/u, '').trim();
+      for (var i = 0; i < texts.length; i++) if (texts[i] === t || texts[i] === bare) return i;
+      for (var j = 0; j < res.length; j++) if (res[j].test(t) || res[j].test(bare)) return texts.length + j;
+      return -1;
+    };
+  }
+  function findByCode(m) {
+    var match = textMatcher(m), hits = [], keys = {};
+    (function walk(el) {
+      var ks = kids(el);
+      if (el !== appRoot && (!ks.length || el.tagName === 'BUTTON')) {
+        var k = match(norm(ownText(el)));
+        if (k >= 0) { hits.push(el); keys[k] = 1; }
+        return;
+      }
+      for (var i = 0; i < ks.length; i++) walk(ks[i]);
+    })(appRoot);
+    if (!hits.length) return [];
+    if (m.leaf) return hits.slice(0, 24);
+    // A container: the innermost element around the first hit that shows every text found.
+    var need = Object.keys(keys).length;
+    for (var a = hits[0].parentElement; a && a !== appRoot; a = a.parentElement) {
+      var seen = {};
+      hits.forEach(function (h) { if (a.contains(h)) seen[match(norm(ownText(h)))] = 1; });
+      if (Object.keys(seen).length >= need && (need > 1 || kids(a).length > 1)) return [a];
+    }
+    return [hits[0].parentElement || hits[0]];
+  }
+  function onCodeFocus(m) {
+    clearTimeout(codeTimer);
+    if (m.clear || !linkOn) { if (codeSource !== 'hover' || m.source === 'hover') { codeMatches = []; codeLabel = ''; } return; }
+    var found = findByCode(m);
+    // The mouse in the code shows its link for a moment; the cursor keeps its link until it moves.
+    if (m.source === 'hover' && !found.length) return;
+    codeMatches = found;
+    codeSource = m.source;
+    codeLabel = found.length ? m.name + ' · ' + m.file + ':' + m.line + (found.length > 1 ? '  (' + found.length + ')' : '') : '';
+    if (m.source === 'hover') codeTimer = setTimeout(function () { if (codeSource === 'hover') { codeMatches = []; codeLabel = ''; } }, 3500);
+    if (found.length && (m.source === 'reveal' || m.source === 'cursor')) {
+      var r = found[0].getBoundingClientRect(), sr = screen.getBoundingClientRect();
+      if (r.bottom < sr.top || r.top > sr.bottom) found[0].scrollIntoView({ block: 'center' });
+    }
+    if (m.source === 'reveal' && !found.length) toast('Nothing in the preview shows that code.', 'The preview links code to elements by their text.', null, true);
+  }
+
+  // ---------- toast ----------
+  var toastTimer = 0;
+  function toast(title, sub, action, err) {
+    var t = $('toast'); t.textContent = ''; t.hidden = false; t.classList.toggle('err', !!err);
+    var tt = document.createElement('div'); tt.className = 'tt';
+    var b = document.createElement('b'); b.textContent = title; tt.appendChild(b);
+    if (sub) { var s = document.createElement('small'); s.textContent = sub; tt.appendChild(s); }
+    t.appendChild(tt);
+    if (action) { var a = document.createElement('button'); a.className = 'linkbtn ghost'; a.textContent = action.label; a.onclick = function () { t.hidden = true; action.run(); }; t.appendChild(a); }
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, action ? 9000 : 4500);
+  }
+
+  // ---------- Library: drag views onto the phone ----------
+  var libSel = LIBRARY[0] && LIBRARY[0].id;
+  function libItem(id) { for (var i = 0; i < LIBRARY.length; i++) if (LIBRARY[i].id === id) return LIBRARY[i]; return null; }
+  function glyphEl(item) { var g = document.createElement('span'); g.className = 'glyph'; g.style.background = item.color; g.textContent = item.glyph; return g; }
+  function buildLibrary() {
+    var list = $('libList'), q = $('libQ').value.trim().toLowerCase(), group = '';
+    list.textContent = '';
+    var shown = LIBRARY.filter(function (it) { return !q || (it.name + ' ' + it.group + ' ' + it.swift + ' ' + it.about).toLowerCase().indexOf(q) >= 0; });
+    if (shown.length && !shown.some(function (it) { return it.id === libSel; })) libSel = shown[0].id;
+    shown.forEach(function (it) {
+      if (it.group !== group) { group = it.group; var g = document.createElement('div'); g.className = 'lib-group'; g.textContent = group; list.appendChild(g); }
+      var row = document.createElement('div'); row.className = 'lib-item' + (it.id === libSel ? ' sel' : ''); row.dataset.id = it.id;
+      row.title = 'Drag onto the phone, or double-click to add it after the selected element';
+      row.appendChild(glyphEl(it));
+      var n = document.createElement('span'); n.textContent = it.name; row.appendChild(n);
+      row.addEventListener('pointerdown', function (e) { if (e.button === 0) beginLibDrag(it, e); });
+      row.addEventListener('dblclick', function () { quickAdd(it); });
+      list.appendChild(row);
+    });
+    if (!shown.length) { var none = document.createElement('div'); none.className = 'lib-empty'; none.textContent = 'No views match.'; list.appendChild(none); }
+    showLibDetail(shown.length ? libItem(libSel) : null);
+  }
+  function showLibDetail(it) {
+    var d = $('libDetail'); d.textContent = '';
+    if (!it) return;
+    var h = document.createElement('h3'); h.textContent = it.name; d.appendChild(h);
+    var p = document.createElement('p'); p.textContent = it.about; d.appendChild(p);
+    var pre = document.createElement('pre'); pre.textContent = it.swift; d.appendChild(pre);
+    var hint = document.createElement('div'); hint.className = 'hint';
+    hint.textContent = 'Drag it onto the phone: a blue line shows where it goes. It is added to your SwiftUI code at the matching place, and to the preview.';
+    d.appendChild(hint);
+  }
+  function openLibrary() {
+    var lib = $('lib');
+    lib.classList.remove('hidden', 'dragging');
+    $('libBtn').classList.add('on');
+    buildLibrary();
+    var r = $('libBtn').getBoundingClientRect();
+    lib.style.top = (r.bottom + 6) + 'px';
+    lib.style.left = Math.max(8, Math.min(window.innerWidth - lib.offsetWidth - 8, r.right - lib.offsetWidth)) + 'px';
+    $('libQ').focus(); $('libQ').select();
+  }
+  function closeLibrary() { $('lib').classList.add('hidden'); $('libBtn').classList.remove('on'); }
+  function toggleLibrary() { if ($('lib').classList.contains('hidden')) openLibrary(); else closeLibrary(); }
+  $('libBtn').onclick = function (e) { e.stopPropagation(); toggleLibrary(); };
+  $('libQ').oninput = buildLibrary;
+  $('libQ').addEventListener('keydown', function (e) {
+    var rows = [].slice.call($('libList').querySelectorAll('.lib-item'));
+    var i = rows.findIndex(function (r) { return r.dataset.id === libSel; });
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      var next = rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
+      if (next) { libSel = next.dataset.id; buildLibrary(); var s = $('libList').querySelector('.sel'); if (s) s.scrollIntoView({ block: 'nearest' }); }
+    } else if (e.key === 'Enter' && libSel) { e.preventDefault(); quickAdd(libItem(libSel)); }
+  });
+  document.addEventListener('pointerdown', function (e) {
+    var lib = $('lib');
+    if (!lib.classList.contains('hidden') && !lib.contains(e.target) && e.target !== $('libBtn') && !$('libBtn').contains(e.target)) closeLibrary();
+  });
+
+  function beginLibDrag(item, e) {
+    e.preventDefault();
+    libSel = item.id;
+    [].forEach.call($('libList').querySelectorAll('.lib-item'), function (r) { r.classList.toggle('sel', r.dataset.id === item.id); });
+    showLibDetail(item);
+    libDrag = { item: item, x: e.clientX, y: e.clientY, started: false };
+  }
+  window.addEventListener('pointermove', function (e) {
+    if (!libDrag) return;
+    if (!libDrag.started) {
+      if (Math.abs(e.clientX - libDrag.x) + Math.abs(e.clientY - libDrag.y) < 5) return;
+      libDrag.started = true;
+      $('lib').classList.add('dragging');
+      document.body.classList.add('dragging-lib');
+      var g = document.createElement('div'); g.className = 'ghost';
+      g.appendChild(glyphEl(libDrag.item)); g.appendChild(document.createTextNode(libDrag.item.name));
+      document.body.appendChild(g); libDrag.ghost = g;
+    }
+    libDrag.ghost.style.left = e.clientX + 'px'; libDrag.ghost.style.top = e.clientY + 'px';
+    dropSpotNow = dropSpot(e.clientX, e.clientY);
+    document.body.classList.toggle('nodrop', !dropSpotNow);
+  });
+  window.addEventListener('pointerup', function (e) {
+    if (!libDrag) return;
+    if (!libDrag.started) { libDrag = null; return; } // a click: just shows the item
+    dropSpotNow = dropSpot(e.clientX, e.clientY);
+    endLibDrag(true);
+  });
+  window.addEventListener('blur', function () { if (libDrag) endLibDrag(false); });
+  function endLibDrag(commit) {
+    var d = libDrag, spot = dropSpotNow;
+    libDrag = null; dropSpotNow = null;
+    if (d && d.ghost) d.ghost.remove();
+    document.body.classList.remove('dragging-lib', 'nodrop');
+    $('lib').classList.remove('dragging');
+    if (commit && d && spot) { closeLibrary(); dropItem(d.item, spot.el, spot.placement); }
+  }
+
+  function isRow(el) {
+    if (!el || el === appRoot) return false;
+    var cs = getComputedStyle(el);
+    return cs.display.indexOf('flex') >= 0 && cs.flexDirection.indexOf('row') === 0 && kids(el).length > 1;
+  }
+  // Where a drop at (x, y) goes: { el, placement: before | after | inside }, or null off the screen.
+  function dropSpot(x, y) {
+    var sr = screen.getBoundingClientRect();
+    if (x < sr.left || x > sr.right || y < sr.top || y > sr.bottom) return null;
+    var el = elementAt(x, y) || appRoot;
+    if (el === appRoot) return { el: appRoot, placement: 'inside' };
+    // Very large elements (the whole page) behave like the screen: add inside, at the end.
+    var r = el.getBoundingClientRect();
+    var container = !isLeafish(el);
+    var row = isRow(el.parentElement);
+    if (container) {
+      var f = row ? (x - r.left) / r.width : (y - r.top) / r.height;
+      if (f > 0.22 && f < 0.78) return { el: el, placement: 'inside' };
+    }
+    var before = row ? x < r.left + r.width / 2 : y < r.top + r.height / 2;
+    return { el: el, placement: before ? 'before' : 'after' };
+  }
+  function placeDrop() {
+    var line = $('dropLine'), box = $('dropBox'), tag = $('dropTag');
+    var s = libDrag && libDrag.started ? dropSpotNow : null;
+    if (!s) { line.hidden = box.hidden = tag.hidden = true; return; }
+    var c = canvas.getBoundingClientRect(), r = s.el.getBoundingClientRect();
+    var L = r.left - c.left + canvas.scrollLeft, T = r.top - c.top + canvas.scrollTop;
+    if (s.placement === 'inside') {
+      line.hidden = true; box.hidden = false;
+      box.style.left = L + 'px'; box.style.top = T + 'px'; box.style.width = r.width + 'px'; box.style.height = r.height + 'px';
+      placeTag(tag, box, 'Add ' + libDrag.item.name + ' inside ' + (s.el === appRoot ? PROJECT : label(s.el)), false, ICON_PLUS);
+      return;
+    }
+    box.hidden = true; line.hidden = false;
+    var row = isRow(s.el.parentElement);
+    line.className = 'dropline ' + (row ? 'v' : 'h');
+    if (row) {
+      line.style.left = (s.placement === 'before' ? L - 2 : L + r.width - 1) + 'px'; line.style.top = T + 'px';
+      line.style.width = ''; line.style.height = r.height + 'px';
+    } else {
+      line.style.left = L + 'px'; line.style.top = (s.placement === 'before' ? T - 2 : T + r.height - 1) + 'px';
+      line.style.width = r.width + 'px'; line.style.height = '';
+    }
+    placeTag(tag, line, (s.placement === 'before' ? 'Before ' : 'After ') + label(s.el), false, ICON_PLUS);
+  }
+
+  var dropReq = 0, pendingDrop = null, lastLive = null;
+  function dropItem(item, el, placement) {
+    var targets = [];
+    for (var a = el; a && a !== appRoot && targets.length < 10; a = a.parentElement) targets.push(describe(a) || { kind: kind(a) });
+    var anchor = el !== appRoot && isLeafish(el) && kids(el).length === 0 ? norm(ownText(el)) : '';
+    pendingDrop = { id: ++dropReq, el: el, placement: placement, item: item };
+    vscode.postMessage({ type: 'drop', reqId: dropReq, itemId: item.id, targets: el === appRoot ? [] : targets, placement: el === appRoot ? 'inside' : placement, htmlAnchor: anchor ? { text: anchor } : null });
+    toast('Adding ' + item.name + '…');
+  }
+  function quickAdd(item) {
+    if (!item) return;
+    closeLibrary();
+    if (selected && selected !== appRoot) dropItem(item, selected, 'after');
+    else dropItem(item, appRoot, 'inside');
+  }
+  function onDropResult(m) {
+    var p = pendingDrop;
+    if (!p || p.id !== m.reqId) return;
+    pendingDrop = null;
+    if (!m.ok) { toast('Couldn’t add ' + p.item.name, m.message || '', null, true); return; }
+    lastLive = null;
+    if (!m.htmlWritten && p.el.isConnected) {
+      // Show it in the preview now. screen.html wasn't changed, so it lasts until the preview reloads.
+      var tpl = document.createElement('template'); tpl.innerHTML = m.html.trim();
+      var node = tpl.content.firstElementChild;
+      if (node) {
+        node.setAttribute('data-swift', m.swift.split('\\n')[0]);
+        node.setAttribute('data-swift-file', m.swiftFile);
+        if (p.placement === 'inside' || p.el === appRoot) p.el.appendChild(node);
+        else p.el.parentNode.insertBefore(node, p.placement === 'before' ? p.el : p.el.nextSibling);
+        node.classList.add('lib-new');
+        lastLive = node;
+        if (store.get('__mode', 'live') === 'select') select(node);
+      }
+    }
+    toast('Added ' + p.item.name + ' to ' + m.file + ':' + m.line,
+      m.htmlWritten ? 'Also added to .preview/screen.html.' : 'Shown here until the preview reloads; screen.html is unchanged.',
+      { label: 'Undo', run: function () { vscode.postMessage({ type: 'undoDrop' }); } });
+  }
+  function onUndoResult(m) {
+    if (lastLive && lastLive.isConnected) { if (selected === lastLive) select(null); lastLive.remove(); }
+    lastLive = null;
+    if (m.ok) toast('Removed the ' + m.name);
+  }
 
   // ---------- start ----------
   showRun(${JSON.stringify(state)});
   applyScheme();
+  applyLink();
   applyMode();
   applyPanes();
   applyDevice();
@@ -812,4 +1610,4 @@ ${body}
 
 function deactivate() {}
 
-module.exports = { activate, deactivate };
+module.exports = { activate, deactivate, frameHtml, findHtmlElement };
