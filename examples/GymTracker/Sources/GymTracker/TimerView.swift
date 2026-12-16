@@ -77,6 +77,15 @@ struct TimerView: View {
 
                 Section {
                     weekSummary
+                    let streak = StreakInfo.current(health: health, workouts: store, planner: planner)
+                    Label {
+                        Text(streak.current == 1 ? "1-day streak" : "\(streak.current)-day streak")
+                            .bold()
+                        + Text(streak.activeToday || streak.current == 0 ? "" : "  · work out today to keep it")
+                            .foregroundStyle(.secondary)
+                    } icon: {
+                        Image(systemName: "flame.fill").foregroundStyle(.orange)
+                    }
                 } header: {
                     Text("This week")
                 } footer: {

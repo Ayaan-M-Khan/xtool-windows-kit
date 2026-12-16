@@ -23,6 +23,7 @@ struct TodayView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, -8)
                     activityCard
+                    StreakCard(streak: StreakInfo.current(health: health, workouts: workoutStore, planner: planner))
                     planCard
                     weekCard
                     dueCard

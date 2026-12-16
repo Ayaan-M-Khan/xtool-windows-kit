@@ -8,12 +8,14 @@ The project and its Swift targets keep the name GymTracker; only the name on the
 
 | Tab | What's on it |
 | --- | --- |
-| **Today** | Activity rings for Move, Exercise and Steps against goals you set, your latest heart rate, and when Health last synced. Below them: today's workout plan with a **Start workout** button, this week's workouts (Apple Watch ones included) as a strip of the week's days, tasks due today, and recent workouts from Health |
+| **Today** | Activity rings for Move, Exercise and Steps against goals you set, your latest heart rate, and when Health last synced. Below them: your workout streak, today's workout plan with a **Start workout** button, this week's workouts (Apple Watch ones included) as a strip of the week's days, tasks due today, and recent workouts from Health |
 | **Tasks** | Gym, Work and Personal lists with filter chips. Each task can have notes, a due date (with or without a time) and a reminder. Grouped into Overdue, Today, Upcoming and No due date; swipe to complete or delete |
 | **Calendar** | A month grid with coloured dots for days with tasks, and the selected day's tasks plus your calendar events |
-| **Workout** | A timer ring that fills toward your exercise goal, a green Start / red Stop button, the week's total and your timed workouts. Finished workouts are saved to Apple Health |
+| **Workout** | A timer ring that fills toward your exercise goal, a green Start / red Stop button, the week's total and streak, and your timed workouts. Finished workouts are saved to Apple Health |
 
 The workout plan follows a fixed weekly split (Push, Pull, Legs, Cardio & Core, Upper, Lower, Rest) in [`WorkoutPlan.swift`](Sources/GymPlan/WorkoutPlan.swift). A daily reminder sends that day's plan at a time you pick, and skips the day once you've finished it.
+
+The **streak** ([`Streak.swift`](Sources/GymTracker/Streak.swift)) counts days in a row on which you logged a workout in Apple Health (Apple Watch included, last 120 days), timed one in Stride, or ticked off the whole plan. Rest days in the plan don't break it, and today only adds once you've done something. Your best streak is remembered too.
 
 While the app is open, it listens for new Health data (`HKObserverQuery`), so a workout your Apple Watch saves appears without reopening the app. Settings shows the Health connection, when it last synced, any error, and a **Sync now** button.
 

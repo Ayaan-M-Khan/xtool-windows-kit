@@ -37,6 +37,8 @@ final class HealthManager: ObservableObject {
     // Workouts
     @Published private(set) var recentWorkouts: [HealthWorkout] = []
     @Published private(set) var weekWorkouts: [HealthWorkout] = []
+    /// Start-of-day dates with a workout in the last 120 days (for the streak).
+    @Published private(set) var workoutDays: Set<Date> = []
     @Published private(set) var workoutsLoaded = false
 
     // Sync state
@@ -158,7 +160,10 @@ final class HealthManager: ObservableObject {
 
         do {
             recentWorkouts = try await workouts(since: nil, limit: 10)
-            weekWorkouts = try await workouts(since: Self.startOfWeek, limit: nil)
+            let since = Calendar.current.date(byAdding: .day, value: -120, to: Calendar.current.startOfDay(for: .now)) ?? .now
+            let history = try await workouts(since: since, limit: nil)
+            weekWorkouts = history.filter { $0.start >= Self.startOfWeek }
+            workoutDays = Set(history.map { Calendar.current.startOfDay(for: $0.start) })
         } catch {
             note(error)
         }

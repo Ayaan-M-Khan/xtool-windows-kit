@@ -22,7 +22,15 @@ final class PlannerStore: ObservableObject {
         didSet { saveTodos(); reschedule() }
     }
     @Published private(set) var doneExercises: Set<String> = [] {
-        didSet { defaults.set(Array(doneExercises), forKey: "doneExercises"); reschedule() }
+        didSet {
+            defaults.set(Array(doneExercises), forKey: "doneExercises")
+            recordPlanDay()
+            reschedule()
+        }
+    }
+    /// Days (yyyy-M-d) on which the whole plan was ticked off. Used for the streak.
+    @Published private(set) var planDoneDays: Set<String> = [] {
+        didSet { defaults.set(Array(planDoneDays), forKey: "planDoneDays") }
     }
     @Published var reminderOn: Bool {
         didSet { defaults.set(reminderOn, forKey: "reminderOn"); reschedule() }
@@ -57,6 +65,7 @@ final class PlannerStore: ObservableObject {
             todos = saved
         }
         planDay = defaults.string(forKey: "planDay") ?? ""
+        planDoneDays = Set(defaults.stringArray(forKey: "planDoneDays") ?? [])
         doneExercises = Set(defaults.stringArray(forKey: "doneExercises") ?? [])
         reminderOn = defaults.object(forKey: "reminderOn") as? Bool ?? true
         let minutes = defaults.object(forKey: "reminderMinutes") as? Int ?? 18 * 60
@@ -72,6 +81,27 @@ final class PlannerStore: ObservableObject {
     var planComplete: Bool { completedCount == todayPlan.exercises.count }
 
     func isDone(_ exercise: Exercise) -> Bool { doneExercises.contains(exercise.name) }
+
+    /// Start-of-day dates on which the whole plan was finished.
+    var planDoneDates: Set<Date> {
+        Set(planDoneDays.compactMap(Self.date(fromDayKey:)))
+    }
+
+    private func recordPlanDay() {
+        // planDay is set before doneExercises is reset, so this is always today's key.
+        let today = Self.dayKey(.now)
+        if planComplete, !doneExercises.isEmpty {
+            if !planDoneDays.contains(today) { planDoneDays.insert(today) }
+        } else if planDoneDays.contains(today) {
+            planDoneDays.remove(today)
+        }
+    }
+
+    static func date(fromDayKey key: String) -> Date? {
+        let parts = key.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    }
 
     func toggle(_ exercise: Exercise) {
         if doneExercises.contains(exercise.name) {
