@@ -4,7 +4,7 @@
 
 Please report security problems privately: on GitHub, open the repository's **Security** tab and choose **Report a vulnerability**. Don't open a public issue for them.
 
-Fixes go into the latest release of the kit and of the iPhone Preview extension.
+Fixes go into the latest release of the kit and of the Pocket Canvas extension.
 
 ## What the kit does with your computer
 
@@ -16,6 +16,6 @@ Fixes go into the latest release of the kit and of the iPhone Preview extension.
 
 **Downloads.** Everything is downloaded over HTTPS from the official source: swiftly and Swift from swift.org, xtool from its GitHub releases, packages from Ubuntu's archive, Apple Devices from the Microsoft Store. The kit doesn't check xtool's file against a checksum, because xtool doesn't publish one. To stay on a release you've chosen, set `XTOOL_VERSION`, for example `XTOOL_VERSION=1.24.0 bash linux/setup-ubuntu.sh`.
 
-**Projects you didn't write.** Building an app runs its code: Swift package manifests and build plugins run on your computer, and so do VS Code tasks. The iPhone Preview extension's **Run on iPhone** button runs the project's `xtool dev: run on iPhone` task if the project has one. The extension is turned off in projects you haven't trusted in VS Code (Restricted Mode), so only trust projects whose code you'd run.
+**Projects you didn't write.** Building an app runs its code: Swift package manifests and build plugins run on your computer, and so do VS Code tasks. The Pocket Canvas extension's **Run on iPhone** button runs the project's `xtool dev: run on iPhone` task if the project has one. The extension is turned off in projects you haven't trusted in VS Code (Restricted Mode), so only trust projects whose code you'd run.
 
 **Your Apple ID.** In `xtool setup`, login mode `1` (Apple ID and password) uses Apple's private sign-in APIs. xtool's authors suggest using a secondary Apple ID for it.

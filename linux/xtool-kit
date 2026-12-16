@@ -10,8 +10,8 @@ usage() {
 Usage: xtool-kit <command>
 
   new <Name> [parent-dir]   Create an xtool app (default parent: your home folder) with
-                            VS Code tasks and an iPhone Preview screen.
-  open [dir|Name]           Open a project in VS Code (WSL) with the iPhone Preview panel.
+                            VS Code tasks and a Pocket Canvas preview screen.
+  open [dir|Name]           Open a project in VS Code (WSL) with the Pocket Canvas panel.
   doctor                    Check Swift, xtool, the iPhone SDK and the iPhone connection.
   run [dir]                 Build and install on the iPhone (same as `xtool dev`).
 EOF
@@ -44,7 +44,7 @@ cmd_new() {
   echo
   echo "Created $dir"
   local ref="$dir"; [ "$parent" = "$HOME" ] && ref="$name"
-  echo "  xtool-kit open $ref    open it in VS Code with the iPhone Preview panel"
+  echo "  xtool-kit open $ref    open it in VS Code with the Pocket Canvas panel"
   echo "  cd $dir && xtool dev    build and install it on your iPhone"
 }
 

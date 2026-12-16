@@ -7,7 +7,7 @@
   2. Checks Apple Devices (installs it from the Microsoft Store if missing).
   3. Runs linux/setup-ubuntu.sh inside Ubuntu: Swift, usbmuxd, libimobiledevice, xtool, the xtool-kit CLI.
   4. Forwards port 27015 so Ubuntu can reach the iPhone through Apple Devices (one admin prompt).
-  5. Installs the iPhone Preview extension into VS Code (if VS Code is installed).
+  5. Installs the Pocket Canvas extension into VS Code (if VS Code is installed).
   6. Runs `xtool setup` so you can log in with your Apple ID and point it at Xcode.xip.
 
   The script never asks for or stores passwords. Apple ID login, the Ubuntu sudo password and
@@ -27,7 +27,7 @@
   Do not run `xtool setup` at the end.
 
 .PARAMETER SkipExtension
-  Do not install the iPhone Preview VS Code extension.
+  Do not install the Pocket Canvas extension for VS Code.
 #>
 [CmdletBinding()]
 param(
@@ -201,21 +201,21 @@ Write-Step '4/6' 'Connecting Ubuntu to the iPhone through Apple Devices'
 Set-MuxConnection
 
 # 5. VS Code extension -------------------------------------------------------
-Write-Step '5/6' 'iPhone Preview extension for VS Code'
+Write-Step '5/6' 'Pocket Canvas, the preview extension for VS Code'
 if ($SkipExtension) {
   Write-Note 'Skipped.'
 } elseif (-not (Get-Command code -ErrorAction SilentlyContinue)) {
-  Write-Note 'VS Code not found. Install it, then rerun this script (or install "iPhone Preview" from the Extensions view).'
+  Write-Note 'VS Code not found. Install it, then rerun this script (or install "Pocket Canvas" from the Extensions view).'
 } else {
   # Earlier versions of this kit installed it as local.iphone-preview; remove that so the two don't clash.
   Invoke-Quiet { & code --uninstall-extension local.iphone-preview } | Out-Null
   # From the Marketplace, so VS Code keeps it up to date; the copy in this folder is the offline fallback.
   Invoke-Quiet { & code --install-extension AyaanKhan.iphone-preview --force } | Out-Null
   if ($LASTEXITCODE -eq 0) {
-    $installedFrom = 'iPhone Preview from the Marketplace'
+    $installedFrom = 'Pocket Canvas from the Marketplace'
   } else {
     $vsix = Get-ChildItem -Path (Join-Path $Root 'extension') -Filter 'iphone-preview-*.vsix' | Sort-Object Name | Select-Object -Last 1
-    if (-not $vsix) { throw 'The iPhone Preview VSIX is missing. Download a complete copy of the repository and rerun setup.' }
+    if (-not $vsix) { throw 'The Pocket Canvas VSIX is missing. Download a complete copy of the repository and rerun setup.' }
     & code --install-extension $vsix.FullName --force | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "VS Code could not install $($vsix.Name) (exit $LASTEXITCODE)." }
     $installedFrom = $vsix.Name
@@ -251,5 +251,5 @@ if ($SkipXtoolSetup) {
 Write-Host ''
 Write-Host "Done. Open $Distro from the Start menu and make your first app:" -ForegroundColor White
 Write-Host '  xtool-kit new MyApp      (creates ~/MyApp with VS Code tasks and a preview screen)'
-Write-Host '  xtool-kit open MyApp     (opens it in VS Code with the iPhone Preview panel)'
+Write-Host '  xtool-kit open MyApp     (opens it in VS Code with the Pocket Canvas panel)'
 Write-Host '  xtool-kit doctor         (checks Swift, xtool, the iPhone SDK and the iPhone connection)'
