@@ -1,52 +1,6 @@
 import GymPlan
 import SwiftUI
-
-/// Your workout streak: days in a row with a workout (from Apple Health, which
-/// includes Apple Watch workouts, or timed in Stride) or with the day's plan
-/// ticked off.
-///
-/// - Rest days in the plan don't break the streak (and don't add to it) unless
-///   you were active on them, in which case they count.
-/// - Today only adds once you've done something; until midnight, a streak that
-///   ran up to yesterday is still alive.
-struct StreakInfo: Equatable {
-    var current: Int
-    var best: Int
-    var activeToday: Bool
-
-    static func compute(activeDays: Set<Date>, today: Date = .now, calendar: Calendar = .current) -> StreakInfo {
-        let start = calendar.startOfDay(for: today)
-        let activeToday = activeDays.contains(start)
-
-        func run(endingAt end: Date, limit: Int = 400) -> Int {
-            var count = 0
-            var day = end
-            for _ in 0..<limit {
-                if activeDays.contains(day) {
-                    count += 1
-                } else if !DayPlan.forDate(day).isRest {
-                    break
-                }
-                guard let previous = calendar.date(byAdding: .day, value: -1, to: day) else { break }
-                day = previous
-            }
-            return count
-        }
-
-        let yesterday = calendar.date(byAdding: .day, value: -1, to: start) ?? start
-        let current = activeToday ? run(endingAt: start) : run(endingAt: yesterday)
-
-        // Best streak over the days we know about.
-        var best = current
-        for day in activeDays {
-            // Only start counting at the last day of a run.
-            guard let next = calendar.date(byAdding: .day, value: 1, to: day),
-                  !activeDays.contains(next) else { continue }
-            best = max(best, run(endingAt: day))
-        }
-        return StreakInfo(current: current, best: best, activeToday: activeToday)
-    }
-}
+import WidgetKit
 
 extension StreakInfo {
     /// The streak from every source: Health (including Apple Watch), the timer and finished plans.
@@ -122,7 +76,11 @@ struct StreakCard: View {
     }
 
     /// Remembers the best streak, so it survives older workouts dropping out of the 120-day window.
+    /// Also hands the streak to the widget, and refreshes the widget when it changed.
     private func saveBest() {
         if streak.best > savedBest { savedBest = streak.best }
+        if SharedStreak.save(days: streak.days, best: best) {
+            WidgetCenter.shared.reloadTimelines(ofKind: SharedStreak.widgetKind)
+        }
     }
 }

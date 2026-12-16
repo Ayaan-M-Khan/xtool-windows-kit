@@ -4,8 +4,11 @@ product: GymTracker
 infoPath: Info.plist
 entitlementsPath: GymTracker.entitlements
 iconPath: AppIcon.png
-# The Home Screen widget needs xtool 2.0 (beta). With it, uncomment these lines
-# (see README.md, "The widget"):
+# The Home Screen widget needs xtool 2.0 (beta). With it (see README.md, "The widget"):
+# 1. change entitlementsPath above to GymTracker-AppGroup.entitlements, which adds the
+#    App Group the app uses to share your streak with the widget;
+# 2. uncomment these lines.
 # extensions:
 # - product: GymTrackerWidget
 #   infoPath: GymTrackerWidget-Info.plist
+#   entitlementsPath: GymTrackerWidget.entitlements

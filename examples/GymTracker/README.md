@@ -58,13 +58,19 @@ There's no Apple Watch app: xtool builds iOS apps only. Workouts your Watch reco
 
 ## The widget
 
-[`Sources/GymTrackerWidget`](Sources/GymTrackerWidget/PlanWidget.swift) is a Home Screen and Lock Screen widget showing today's workout plan (small, medium, large, and two Lock Screen sizes). It works the plan out from the date, so it needs no data shared with the app. The plan and Stride's colours live in a shared module, [`Sources/GymPlan`](Sources/GymPlan), that both the app and the widget import.
+[`Sources/GymTrackerWidget`](Sources/GymTrackerWidget/PlanWidget.swift) is a Home Screen and Lock Screen widget showing today's workout plan and your streak (small, medium, large, and two Lock Screen sizes). The plan, the streak rules and Stride's colours live in a shared module, [`Sources/GymPlan`](Sources/GymPlan), that both the app and the widget import.
+
+The app shares the days you were active with the widget through an **App Group**, which works with a free Apple ID, and asks the widget to refresh when they change. The widget works the streak out again for each day, so it stays right after midnight without opening the app. If it can't reach the app's data, it shows just the plan. Open Stride once after installing so the widget gets your streak.
+
+xtool renames the App Group when it signs (`group.com.example.GymTracker` becomes `group.XTL-<your team ID>.com.example.GymTracker`), so [`SharedStreak`](Sources/GymPlan/Streak.swift) reads the real name from the signed app's provisioning profile instead of hard-coding it.
 
 The widget is **off by default**, because xtool 1.24 (what the kit installs) can't build app extensions ([xtool issue #379](https://github.com/xtool-org/xtool/issues/379)). It works with xtool 2.0, currently in beta:
 
 1. Download `xtool-x86_64.AppImage` from [xtool 2.0.0-beta.2](https://github.com/xtool-org/xtool/releases/tag/2.0.0-beta.2) into its own folder, for example `~/.local/opt/xtool-2.0.0-beta.2/xtool`, and make it executable. Keep 1.24 as your normal `xtool`.
-2. In `xtool.yml`, uncomment the three `extensions:` lines.
+2. In `xtool.yml`, change `entitlementsPath` to `GymTracker-AppGroup.entitlements` (the app's entitlements plus the App Group), and uncomment the four `extensions:` lines.
 3. Build and install with the beta: `~/.local/opt/xtool-2.0.0-beta.2/xtool dev`. To make VS Code's **Run on iPhone** use it too, change `xtool dev` to that path in the project's `.vscode/tasks.json`.
+
+If the first install stops with `An Application Group with Identifier '…' is not available`, run `xtool dev` again. The app and the widget both try to create the new group at the same time and one of them loses; the second run finds it.
 
 The first run of the beta builds its own Darwin SDK and removes 1.24's. Reinstall 1.24's afterwards with `xtool sdk install <path to Xcode.xip>`; the two then live side by side.
 
