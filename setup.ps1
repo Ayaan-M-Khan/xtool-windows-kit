@@ -31,6 +31,8 @@
 #>
 [CmdletBinding()]
 param(
+  # Only a plain name: it is passed to wsl.exe, including in an elevated command.
+  [ValidatePattern('^[A-Za-z0-9][A-Za-z0-9._-]*$')]
   [string]$Distro = 'Ubuntu',
   [switch]$RepairConnection,
   [switch]$AddFirewallRule,
@@ -113,6 +115,15 @@ function Set-MuxConnection {
       Write-Note "Configuring port forward $gateway`:$MuxPort -> 127.0.0.1:$MuxPort (Windows will ask for admin rights)."
       $commands += "netsh interface portproxy $operation v4tov4 listenaddress=$gateway listenport=$MuxPort connectaddress=127.0.0.1 connectport=$MuxPort"
       $commands += 'if ($LASTEXITCODE -ne 0) { throw "Could not configure the Windows port forward." }'
+    }
+    # Remove forwards to Apple's service left on WSL's old addresses (WSL's address can change after a
+    # restart), so the unauthenticated iPhone service is never left listening on an address nobody uses.
+    foreach ($m in [regex]::Matches($existing, '(?m)^\s*(\d+\.\d+\.\d+\.\d+)\s+' + $MuxPort + '\s+127\.0\.0\.1\s+' + $MuxPort + '\s*$')) {
+      $old = $m.Groups[1].Value
+      if ($old -ne $gateway) {
+        Write-Note "Removing the old port forward $old`:$MuxPort."
+        $commands += "netsh interface portproxy delete v4tov4 listenaddress=$old listenport=$MuxPort"
+      }
     }
     if ($AddFirewallRule) {
       $adapter = Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'vEthernet (WSL*' } | Select-Object -First 1

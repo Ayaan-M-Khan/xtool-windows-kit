@@ -37,7 +37,8 @@ cmd_new() {
   local dir="$parent/$name"
   mkdir -p "$dir/.vscode" "$dir/.preview"
   cp "$SHARE/templates/vscode/tasks.json" "$SHARE/templates/vscode/extensions.json" "$dir/.vscode/"
-  sed "s|__HOME__|$HOME|g" "$SHARE/templates/vscode/settings.json" > "$dir/.vscode/settings.json"
+  local home_sed; home_sed="$(printf '%s' "$HOME" | sed 's/[\\&|]/\\&/g')"   # escape sed's special characters
+  sed "s|__HOME__|$home_sed|g" "$SHARE/templates/vscode/settings.json" > "$dir/.vscode/settings.json"
   sed "s|__APP_NAME__|$name|g" "$SHARE/templates/preview/screen.html" > "$dir/.preview/screen.html"
 
   echo
