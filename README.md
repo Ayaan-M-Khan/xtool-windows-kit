@@ -12,6 +12,8 @@
 
 [Install](#install) · [Make an app](#make-an-app) · [Preview panel](#the-preview-panel) · [Troubleshooting](#troubleshooting) · [Security](#security) · [Legal](#legal)
 
+The Windows kit version is in [VERSION](VERSION). The bundled iPhone Preview extension has its own version in [extension/package.json](extension/package.json).
+
 ## What's in the kit
 
 xtool, by the xtool-org team, does the real work: it builds a Swift package into an iOS app, signs it with your Apple ID and installs it on your iPhone. This kit doesn't change xtool. It installs the official release and sets up everything around it on Windows.
