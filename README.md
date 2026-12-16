@@ -79,7 +79,11 @@ It's laid out like Xcode's canvas:
 - **Live / Selectable:** tap through the app, or click elements to select them.
 - **Inspector (right):** the selection's text, font, colours and frame (read-only).
 
-Drag the dividers to resize the outline and inspector (double-click one to reset). The panel follows your VS Code theme; the phone screen has its own Light/Dark switch.
+Drag the divider beside the outline or inspector to resize it, like Xcode's split views. Drag a panel to the edge to close it, or double-click a divider to reset its width; the widths are remembered.
+
+![The iPhone Preview panel mid-resize: the outline's divider is highlighted in blue and dragged wider so the outline's rows show in full, with "Pull Day" selected on the phone and its font, colour and frame in the inspector](docs/preview-resize.png)
+
+The panel follows your VS Code theme; the phone screen has its own Light/Dark switch.
 
 ![The iPhone Preview panel in VS Code's light theme, showing GymTracker's Calendar tab with the phone screen in dark mode](docs/preview-light.png)
 
