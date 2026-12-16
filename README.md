@@ -3,6 +3,7 @@
 [![GitHub release](https://img.shields.io/github/v/release/Ayaan-M-Khan/XCode-VS)](https://github.com/Ayaan-M-Khan/XCode-VS/releases/latest)
 [![VS Code Marketplace version](https://vsmarketplacebadges.dev/version-short/AyaanKhan.iphone-preview.svg)](https://marketplace.visualstudio.com/items?itemName=AyaanKhan.iphone-preview)
 [![VS Code Marketplace installs](https://vsmarketplacebadges.dev/installs-short/AyaanKhan.iphone-preview.svg)](https://marketplace.visualstudio.com/items?itemName=AyaanKhan.iphone-preview)
+[![License: MIT](https://img.shields.io/github/license/Ayaan-M-Khan/XCode-VS)](LICENSE)
 
 **Xcode-style iPhone development for VS Code on Windows.** Build iPhone apps on a Windows PC, no Mac: one setup script for [xtool](https://github.com/xtool-org/xtool) in WSL, a reliable iPhone connection, and a VS Code panel that shows a phone-shaped preview beside your code.
 
