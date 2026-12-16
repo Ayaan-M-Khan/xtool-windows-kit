@@ -1,4 +1,11 @@
 version: 1
 bundleID: com.example.GymTracker
+product: GymTracker
 infoPath: Info.plist
 entitlementsPath: GymTracker.entitlements
+iconPath: AppIcon.png
+# The Home Screen widget needs xtool 2.0 (beta). With it, uncomment these lines
+# (see README.md, "The widget"):
+# extensions:
+# - product: GymTrackerWidget
+#   infoPath: GymTrackerWidget-Info.plist

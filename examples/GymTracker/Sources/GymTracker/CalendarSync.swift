@@ -43,7 +43,7 @@ final class CalendarSync: ObservableObject {
             event.calendar = cal
         }
         event.title = (item.done ? "✓ " : "") + item.title
-        event.notes = [item.notes, "\(item.category.title) task from GymTracker"]
+        event.notes = [item.notes, "\(item.category.title) task from Stride"]
             .filter { !$0.isEmpty }.joined(separator: "\n\n")
         if item.hasTime {
             event.isAllDay = false

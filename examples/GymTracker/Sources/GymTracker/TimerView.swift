@@ -1,3 +1,4 @@
+import GymPlan
 import SwiftUI
 
 struct Workout: Identifiable, Codable {
@@ -58,26 +59,82 @@ func formatDuration(_ seconds: TimeInterval) -> String {
 struct TimerView: View {
     @EnvironmentObject private var store: WorkoutStore
     @EnvironmentObject private var health: HealthManager
+    @EnvironmentObject private var planner: PlannerStore
+    @AppStorage(Goals.exerciseKey) private var exerciseGoal = Goals.exercise
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 24) {
-                timerDisplay
-                startStopButton
-                workoutList
+            List {
+                Section {
+                    VStack(spacing: 22) {
+                        timerRing
+                        startStopButton
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                }
+                .listRowBackground(Color.clear)
+
+                Section {
+                    weekSummary
+                } header: {
+                    Text("This week")
+                } footer: {
+                    if health.connected && health.saveWorkoutsToHealth {
+                        Label("Workouts you time here are saved to Apple Health, and this total includes your Apple Watch workouts.", systemImage: "heart.fill")
+                    }
+                }
+
+                Section("Timed in Stride") {
+                    if store.workouts.isEmpty {
+                        Text("No workouts yet. Tap Start to begin.")
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(store.workouts) { workout in
+                        HStack {
+                            Image(systemName: "stopwatch.fill")
+                                .foregroundStyle(Brand.green)
+                            Text(workout.start, format: .dateTime.weekday(.abbreviated).day().month().hour().minute())
+                            Spacer()
+                            Text(formatDuration(workout.duration))
+                                .monospacedDigit()
+                                .bold()
+                        }
+                    }
+                    .onDelete(perform: store.delete)
+                }
             }
-            .padding(.top)
-            .navigationTitle("Gym Tracker")
+            .navigationTitle("Workout")
         }
     }
 
-    private var timerDisplay: some View {
+    private var timerRing: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let elapsed = store.activeStart.map { context.date.timeIntervalSince($0) } ?? 0
-            Text(formatDuration(elapsed))
-                .font(.system(size: 56, weight: .bold, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(store.activeStart == nil ? .secondary : .primary)
+            let progress = elapsed / max(exerciseGoal * 60, 60)
+            ZStack {
+                Circle()
+                    .stroke(Color(.tertiarySystemFill), lineWidth: 18)
+                Circle()
+                    .trim(from: 0, to: max(0.001, min(progress, 1)))
+                    .stroke(Brand.gradient, style: StrokeStyle(lineWidth: 18, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(.linear(duration: 1), value: progress)
+                VStack(spacing: 4) {
+                    Text(planner.todayPlan.name.uppercased())
+                        .font(.caption.bold())
+                        .foregroundStyle(Brand.green)
+                    Text(formatDuration(elapsed))
+                        .font(.system(size: 54, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(store.activeStart == nil ? .secondary : .primary)
+                        .contentTransition(.numericText())
+                    Text("Goal \(Int(exerciseGoal)) min")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: 250, height: 250)
         }
     }
 
@@ -89,60 +146,35 @@ struct TimerView: View {
                 Task { await health.saveWorkout(start: finished.start, end: finished.start.addingTimeInterval(finished.duration)) }
             }
         } label: {
-            Text(running ? "STOP" : "START")
-                .font(.system(size: 48, weight: .heavy, design: .rounded))
+            Label(running ? "Stop" : "Start", systemImage: running ? "stop.fill" : "play.fill")
+                .font(.title2.bold())
                 .foregroundStyle(.white)
-                .frame(width: 260, height: 260)
-                .background(Circle().fill(running ? Color.red : Color.green))
-                .shadow(radius: 8)
+                .frame(maxWidth: 260)
+                .frame(height: 64)
+                .background(Capsule().fill(running ? Color.red : Brand.green))
+                .shadow(color: (running ? Color.red : Brand.green).opacity(0.35), radius: 12, y: 6)
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.impact, trigger: running)
     }
 
-    private var thisWeek: [Workout] {
-        store.workouts.filter { Calendar.current.isDate($0.start, equalTo: .now, toGranularity: .weekOfYear) }
-    }
-
-    private var workoutList: some View {
-        List {
-            Section {
-                HStack {
-                    VStack(alignment: .leading) {
-                        Text(formatDuration(thisWeek.reduce(0) { $0 + $1.duration }))
-                            .font(.title.bold())
-                            .monospacedDigit()
-                        Text("\(thisWeek.count) workout\(thisWeek.count == 1 ? "" : "s")")
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Image(systemName: "flame.fill")
-                        .font(.largeTitle)
-                        .foregroundStyle(.green)
-                }
-            } header: {
-                Text("This week")
-            } footer: {
-                if health.connected && health.saveWorkoutsToHealth {
-                    Label("Workouts are also saved to Apple Health", systemImage: "heart.fill")
-                }
+    private var weekSummary: some View {
+        let fromHealth = health.connected && health.workoutsLoaded && health.saveWorkoutsToHealth
+        let mine = store.workouts.filter { $0.start >= HealthManager.startOfWeek }
+        let count = fromHealth ? health.weekWorkouts.count : mine.count
+        let total = fromHealth ? health.weekWorkouts.reduce(0) { $0 + $1.duration } : mine.reduce(0) { $0 + $1.duration }
+        return HStack {
+            VStack(alignment: .leading) {
+                Text(formatDuration(total))
+                    .font(.title.bold())
+                    .monospacedDigit()
+                Text("\(count) workout\(count == 1 ? "" : "s")")
+                    .foregroundStyle(.secondary)
             }
-            Section("Workouts") {
-                if store.workouts.isEmpty {
-                    Text("No workouts yet. Tap START to begin.")
-                        .foregroundStyle(.secondary)
-                }
-                ForEach(store.workouts) { workout in
-                    HStack {
-                        Text(workout.start, format: .dateTime.weekday(.abbreviated).day().month().hour().minute())
-                        Spacer()
-                        Text(formatDuration(workout.duration))
-                            .monospacedDigit()
-                            .bold()
-                    }
-                }
-                .onDelete(perform: store.delete)
-            }
+            Spacer()
+            Image(systemName: "flame.fill")
+                .font(.largeTitle)
+                .foregroundStyle(Brand.gradient)
         }
     }
 }

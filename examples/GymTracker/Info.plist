@@ -3,14 +3,14 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>GymTracker</string>
+	<string>Stride</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>GymTracker shows your steps, active energy, exercise minutes, heart rate and Apple Watch workouts.</string>
+	<string>Stride shows your steps, active energy, exercise minutes, heart rate and Apple Watch workouts.</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>GymTracker saves the workouts you time in the app to Apple Health.</string>
+	<string>Stride saves the workouts you time in the app to Apple Health.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>GymTracker adds your task due dates to your calendar (including Google Calendar) and shows your events next to your tasks.</string>
+	<string>Stride adds your task due dates to your calendar (including Google Calendar) and shows your events next to your tasks.</string>
 	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
-	<string>GymTracker adds your task due dates to your calendar.</string>
+	<string>Stride adds your task due dates to your calendar.</string>
 </dict>
 </plist>

@@ -16,7 +16,7 @@ xtool is a cross-platform Xcode replacement by the xtool-org team: it builds a S
 - **A working iPhone connection.** With usbipd, `xtool dev` often fails at `[Connecting]` with `Error: muxError`. The kit uses the fix from [xtool issue #19](https://github.com/xtool-org/xtool/issues/19#issuecomment-2898986718): Ubuntu talks to the iPhone through Apple's own service on Windows (Apple Devices) over a local port forward.
 - **`xtool-kit` command** in Ubuntu: `new` (an xtool app plus VS Code tasks and a preview screen), `open`, `run` and `doctor`.
 - **iPhone Preview extension for VS Code** (`extension/`): an Xcode-style canvas beside the editor showing an HTML lookalike of your screen, with an outline, an inspector, a **Run on iPhone** button (`xtool dev`), and Light/Dark. `Ctrl+Shift+B` also installs on the phone. Also on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=AyaanKhan.iphone-preview).
-- **`examples/GymTracker`**: a full SwiftUI app with a matching preview screen: a daily workout plan, Gym/Work/Personal to-do lists with due dates and reminders, a month calendar that syncs due dates to your iPhone's Calendar (and Google Calendar through it), Apple Health and Apple Watch data, and a workout timer. See [its README](examples/GymTracker/README.md).
+- **`examples/GymTracker`**: **Stride**, a full SwiftUI app with its own icon and a matching preview screen: activity rings and Apple Watch workouts that update live from Apple Health, a daily workout plan, Gym/Work/Personal to-do lists with due dates and reminders, a month calendar that syncs due dates to your iPhone's Calendar (and Google Calendar through it), and a workout timer. It also includes a Home Screen widget, which needs the xtool 2.0 beta. See [its README](examples/GymTracker/README.md).
 
 ## Requirements
 
@@ -63,7 +63,7 @@ In VS Code, edit `Sources/MyApp/ContentView.swift` and press **Ctrl+Shift+B** (o
 
 The first install on a phone needs a few taps: **Trust** this computer, turn on **Developer Mode** if iOS asks (then run again), and when the app first opens go to **Settings → General → VPN & Device Management → your Apple ID → Trust**.
 
-To try the example: `cp -r examples/GymTracker ~/` from the repo folder in Ubuntu, then `xtool-kit open GymTracker`. It also shows how to add Info.plist keys and entitlements to an xtool app (`infoPath` and `entitlementsPath` in `xtool.yml`).
+To try the example: `cp -r examples/GymTracker ~/` from the repo folder in Ubuntu, then `xtool-kit open GymTracker`. It also shows how to add Info.plist keys, entitlements and an app icon to an xtool app (`infoPath`, `entitlementsPath` and `iconPath` in `xtool.yml`), and how to share code between an app and a widget.
 
 ## The preview panel
 

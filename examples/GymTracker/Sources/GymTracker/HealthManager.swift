@@ -11,8 +11,11 @@ struct HealthWorkout: Identifiable {
     let source: String
 }
 
-/// Apple Health: today's activity (including what your Apple Watch records)
-/// and saving timer workouts back to Health.
+/// Apple Health: today's activity (including what your Apple Watch records),
+/// this week's workouts, and saving timer workouts back to Health.
+///
+/// While the app is open it listens for new Health data, so a workout your
+/// Watch saves shows up without reopening the app.
 @MainActor
 final class HealthManager: ObservableObject {
     private let store = HKHealthStore()
@@ -24,14 +27,26 @@ final class HealthManager: ObservableObject {
     @Published var saveWorkoutsToHealth: Bool {
         didSet { defaults.set(saveWorkoutsToHealth, forKey: "saveWorkoutsToHealth") }
     }
+
+    // Today
     @Published private(set) var steps: Double?
     @Published private(set) var activeCalories: Double?
     @Published private(set) var exerciseMinutes: Double?
     @Published private(set) var heartRate: Double?
+
+    // Workouts
     @Published private(set) var recentWorkouts: [HealthWorkout] = []
+    @Published private(set) var weekWorkouts: [HealthWorkout] = []
     @Published private(set) var workoutsLoaded = false
-    @Published private(set) var workoutError: String?
+
+    // Sync state
+    @Published private(set) var syncing = false
+    @Published private(set) var lastSynced: Date?
+    @Published private(set) var syncError: String?
     @Published private(set) var lastError: String?
+
+    private var observers: [HKObserverQuery] = []
+    private var pendingRefresh: Task<Void, Never>?
 
     init() {
         connected = defaults.bool(forKey: "healthConnected")
@@ -48,66 +63,151 @@ final class HealthManager: ObservableObject {
         ]
     }
 
-    /// Asks again: Apple's permission sheet appears for any category not decided yet.
-    /// Categories already turned off must be turned on in the Health app.
-    func askAgain() async {
-        connected = false
-        await connect()
+    private var shareTypes: Set<HKSampleType> { [HKObjectType.workoutType()] }
+
+    /// Whether Health lets Stride save workouts (Health never says whether reading is allowed).
+    var canSaveWorkouts: Bool {
+        store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized
+    }
+
+    // MARK: Connecting
+
+    /// Called at launch: if Health access was already granted (even if this app's
+    /// saved flag was lost), connect and start listening without asking again.
+    func start() async {
+        guard isAvailable else { return }
+        if let status = try? await store.statusForAuthorizationRequest(toShare: shareTypes, read: readTypes),
+           status == .unnecessary {
+            markConnected()
+        }
+        guard connected else { return }
+        startObserving()
+        await refresh()
     }
 
     func connect() async {
         guard isAvailable else { lastError = "Health isn't available on this device."; return }
         do {
-            try await store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: readTypes)
-            connected = true
-            defaults.set(true, forKey: "healthConnected")
+            try await store.requestAuthorization(toShare: shareTypes, read: readTypes)
+            markConnected()
             lastError = nil
+            startObserving()
             await refresh()
         } catch {
             lastError = error.localizedDescription
         }
     }
 
-    func refresh() async {
-        guard connected, isAvailable else { return }
-        steps = await todaySum(.stepCount, unit: .count())
-        activeCalories = await todaySum(.activeEnergyBurned, unit: .kilocalorie())
-        exerciseMinutes = await todaySum(.appleExerciseTime, unit: .minute())
-        heartRate = await latest(.heartRate, unit: HKUnit.count().unitDivided(by: .minute()))
-        recentWorkouts = await workouts(limit: 10)
-        workoutsLoaded = true
+    /// Asks again: Apple's permission sheet appears for any category not decided yet.
+    /// Categories already turned off must be turned on in the Health app.
+    func askAgain() async {
+        await connect()
     }
 
-    private func todaySum(_ id: HKQuantityTypeIdentifier, unit: HKUnit) async -> Double? {
+    private func markConnected() {
+        connected = true
+        defaults.set(true, forKey: "healthConnected")
+    }
+
+    // MARK: Live updates
+
+    /// Health calls these whenever new steps, energy, exercise, heart rate or workouts arrive.
+    private func startObserving() {
+        guard observers.isEmpty else { return }
+        for type in readTypes.compactMap({ $0 as? HKSampleType }) {
+            let query = HKObserverQuery(sampleType: type, predicate: nil) { [weak self] _, completion, _ in
+                completion()
+                Task { @MainActor [weak self] in self?.scheduleRefresh() }
+            }
+            store.execute(query)
+            observers.append(query)
+        }
+    }
+
+    /// Several kinds of data often arrive together (a Watch workout brings energy,
+    /// heart rate and the workout), so wait a moment and refresh once.
+    private func scheduleRefresh() {
+        pendingRefresh?.cancel()
+        pendingRefresh = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            await self?.refresh()
+        }
+    }
+
+    // MARK: Reading
+
+    func refresh() async {
+        guard connected, isAvailable, !syncing else { return }
+        syncing = true
+        defer { syncing = false }
+        var errors: [String] = []
+        func note(_ error: Error?) {
+            if let error, !Self.isNoData(error) { errors.append(error.localizedDescription) }
+        }
+
+        let (s, e1) = await todaySum(.stepCount, unit: .count())
+        let (cal, e2) = await todaySum(.activeEnergyBurned, unit: .kilocalorie())
+        let (ex, e3) = await todaySum(.appleExerciseTime, unit: .minute())
+        let (hr, e4) = await latest(.heartRate, unit: HKUnit.count().unitDivided(by: .minute()))
+        [e1, e2, e3, e4].forEach(note)
+        steps = s
+        activeCalories = cal
+        exerciseMinutes = ex
+        heartRate = hr
+
+        do {
+            recentWorkouts = try await workouts(since: nil, limit: 10)
+            weekWorkouts = try await workouts(since: Self.startOfWeek, limit: nil)
+        } catch {
+            note(error)
+        }
+        workoutsLoaded = true
+
+        syncError = errors.first.map { "Couldn't read some Health data: \($0)" }
+        lastSynced = .now
+    }
+
+    static var startOfWeek: Date {
+        Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start ?? Calendar.current.startOfDay(for: .now)
+    }
+
+    /// "No data" isn't a failure: it just means nothing was recorded yet today.
+    private static func isNoData(_ error: Error) -> Bool {
+        (error as? HKError)?.code == .errorNoData
+    }
+
+    private func todaySum(_ id: HKQuantityTypeIdentifier, unit: HKUnit) async -> (Double?, Error?) {
         let predicate = HKQuery.predicateForSamples(withStart: Calendar.current.startOfDay(for: .now), end: nil)
         let descriptor = HKStatisticsQueryDescriptor(
             predicate: .quantitySample(type: HKQuantityType(id), predicate: predicate),
             options: .cumulativeSum)
-        return try? await descriptor.result(for: store)?.sumQuantity()?.doubleValue(for: unit)
+        do {
+            return (try await descriptor.result(for: store)?.sumQuantity()?.doubleValue(for: unit), nil)
+        } catch {
+            return (nil, error)
+        }
     }
 
-    private func latest(_ id: HKQuantityTypeIdentifier, unit: HKUnit) async -> Double? {
+    private func latest(_ id: HKQuantityTypeIdentifier, unit: HKUnit) async -> (Double?, Error?) {
         let descriptor = HKSampleQueryDescriptor(
             predicates: [.quantitySample(type: HKQuantityType(id))],
             sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)],
             limit: 1)
-        return try? await descriptor.result(for: store).first?.quantity.doubleValue(for: unit)
+        do {
+            return (try await descriptor.result(for: store).first?.quantity.doubleValue(for: unit), nil)
+        } catch {
+            return (nil, error)
+        }
     }
 
-    private func workouts(limit: Int) async -> [HealthWorkout] {
+    private func workouts(since start: Date?, limit: Int?) async throws -> [HealthWorkout] {
+        let predicate = start.map { HKQuery.predicateForSamples(withStart: $0, end: nil) }
         let descriptor = HKSampleQueryDescriptor(
-            predicates: [.workout()],
+            predicates: [.workout(predicate)],
             sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)],
             limit: limit)
-        let results: [HKWorkout]
-        do {
-            results = try await descriptor.result(for: store)
-            workoutError = nil
-        } catch {
-            workoutError = "Couldn't read workouts from Health: \(error.localizedDescription)"
-            return []
-        }
-        return results.map { w in
+        return try await descriptor.result(for: store).map { w in
             let (name, icon) = Self.describe(w.workoutActivityType)
             return HealthWorkout(
                 id: w.uuid,
@@ -121,6 +221,8 @@ final class HealthManager: ObservableObject {
         }
     }
 
+    // MARK: Saving
+
     /// Saves a timer workout to Health as strength training.
     func saveWorkout(start: Date, end: Date) async {
         guard connected, saveWorkoutsToHealth, end > start else { return }
@@ -131,9 +233,10 @@ final class HealthManager: ObservableObject {
             try await builder.beginCollection(at: start)
             try await builder.endCollection(at: end)
             _ = try await builder.finishWorkout()
+            lastError = nil
             await refresh()
         } catch {
-            lastError = "Couldn't save workout to Health: \(error.localizedDescription)"
+            lastError = "Couldn't save the workout to Health: \(error.localizedDescription)"
         }
     }
 

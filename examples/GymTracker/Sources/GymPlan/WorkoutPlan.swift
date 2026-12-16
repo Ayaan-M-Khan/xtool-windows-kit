@@ -1,19 +1,19 @@
 import Foundation
 
-struct Exercise: Identifiable, Hashable {
-    let name: String
-    let detail: String
-    var id: String { name }
+public struct Exercise: Identifiable, Hashable, Sendable {
+    public let name: String
+    public let detail: String
+    public var id: String { name }
 }
 
-struct DayPlan {
-    let name: String
-    let focus: String
-    let isRest: Bool
-    let exercises: [Exercise]
+public struct DayPlan: Sendable {
+    public let name: String
+    public let focus: String
+    public let isRest: Bool
+    public let exercises: [Exercise]
 
     /// The plan for the weekday of `date` (a fixed weekly split).
-    static func forDate(_ date: Date) -> DayPlan {
+    public static func forDate(_ date: Date) -> DayPlan {
         week[Calendar.current.component(.weekday, from: date) - 1]
     }
 
@@ -22,7 +22,7 @@ struct DayPlan {
     }
 
     // Index 0 = Sunday, matching Calendar's weekday numbering (1 = Sunday).
-    static let week: [DayPlan] = [
+    public static let week: [DayPlan] = [
         plan("Rest & Mobility", "Recover and loosen up", rest: true, [
             ("Easy walk", "20 min"),
             ("Full-body stretch", "10 min"),

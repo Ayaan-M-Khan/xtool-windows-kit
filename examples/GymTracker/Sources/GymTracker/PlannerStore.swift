@@ -1,3 +1,4 @@
+import GymPlan
 import SwiftUI
 import UserNotifications
 

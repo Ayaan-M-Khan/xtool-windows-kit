@@ -1,3 +1,4 @@
+import GymPlan
 import SwiftUI
 
 /// A rounded card on the grouped background.
@@ -16,7 +17,7 @@ struct Card<Content: View>: View {
 struct CardHeader: View {
     let title: String
     let icon: String
-    var color: Color = .green
+    var color: Color = Brand.green
     var trailing: String? = nil
 
     var body: some View {
@@ -66,7 +67,7 @@ struct StatTile: View {
 
 struct ProgressRing: View {
     let progress: Double
-    var color: Color = .green
+    var color: Color = Brand.green
     var lineWidth: CGFloat = 7
 
     var body: some View {
@@ -83,7 +84,7 @@ struct ProgressRing: View {
 
 struct CheckButton: View {
     let done: Bool
-    var color: Color = .green
+    var color: Color = Brand.green
     let action: () -> Void
 
     var body: some View {
@@ -200,5 +201,131 @@ struct CategoryChips: View {
             .background(on ? AnyShapeStyle(value?.color ?? .primary) : AnyShapeStyle(Color(.secondarySystemGroupedBackground)), in: Capsule())
         }
         .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Activity
+
+/// Three nested rings: move (calories), exercise (minutes) and steps, each against its goal.
+struct ActivityRings: View {
+    let move: Double
+    let exercise: Double
+    let steps: Double
+    var lineWidth: CGFloat = 13
+
+    var body: some View {
+        ZStack {
+            ring(move, Brand.move, inset: 0)
+            ring(exercise, Brand.exercise, inset: lineWidth + 3)
+            ring(steps, Brand.steps, inset: (lineWidth + 3) * 2)
+        }
+    }
+
+    private func ring(_ progress: Double, _ color: Color, inset: CGFloat) -> some View {
+        ZStack {
+            Circle().stroke(color.opacity(0.18), lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: max(0.001, min(progress, 1)))
+                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.smooth(duration: 0.8), value: progress)
+        }
+        .padding(inset + lineWidth / 2)
+    }
+}
+
+/// One line of the activity legend: "Move  320 / 500 kcal".
+struct ActivityLegendRow: View {
+    let title: String
+    let color: Color
+    let value: Double?
+    let goal: Double
+    let unit: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(value.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "–")
+                    .font(.system(.title3, design: .rounded).bold())
+                    .foregroundStyle(color)
+                    .monospacedDigit()
+                Text("/\(goal.formatted(.number.precision(.fractionLength(0)))) \(unit)")
+                    .font(.caption.bold())
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+        }
+    }
+}
+
+/// "Synced 2 min ago" with a refresh button, or the reason it failed.
+struct SyncStatus: View {
+    @EnvironmentObject private var health: HealthManager
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if health.syncing {
+                ProgressView().controlSize(.mini)
+                Text("Syncing with Health…")
+            } else if let error = health.syncError ?? health.lastError {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                Text(error).lineLimit(2)
+            } else if let date = health.lastSynced {
+                Image(systemName: "checkmark.icloud.fill").foregroundStyle(Brand.green)
+                Text("Synced with Health \(date, format: .relative(presentation: .named))")
+            } else {
+                Image(systemName: "heart.fill").foregroundStyle(.pink)
+                Text("Apple Health")
+            }
+            Spacer(minLength: 4)
+            Button {
+                Task { await health.refresh() }
+            } label: {
+                Image(systemName: "arrow.clockwise")
+            }
+            .buttonStyle(.borderless)
+            .disabled(health.syncing)
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    }
+}
+
+/// Monday-to-Sunday dots, filled on days with a workout.
+struct WeekStrip: View {
+    let workoutDays: Set<Date>
+
+    var body: some View {
+        let calendar = Calendar.current
+        let start = calendar.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now
+        HStack(spacing: 0) {
+            ForEach(0..<7, id: \.self) { offset in
+                let day = calendar.date(byAdding: .day, value: offset, to: start) ?? start
+                let done = workoutDays.contains(calendar.startOfDay(for: day))
+                let isToday = calendar.isDateInToday(day)
+                VStack(spacing: 6) {
+                    Text(day.formatted(.dateTime.weekday(.narrow)))
+                        .font(.caption2.bold())
+                        .foregroundStyle(isToday ? Brand.green : .secondary)
+                    ZStack {
+                        Circle()
+                            .fill(done ? AnyShapeStyle(Brand.gradient) : AnyShapeStyle(Color(.tertiarySystemFill)))
+                        if done {
+                            Image(systemName: "checkmark")
+                                .font(.caption.bold())
+                                .foregroundStyle(.white)
+                        }
+                    }
+                    .frame(width: 30, height: 30)
+                    .overlay {
+                        if isToday { Circle().stroke(Brand.green, lineWidth: 2).padding(-3) }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
     }
 }

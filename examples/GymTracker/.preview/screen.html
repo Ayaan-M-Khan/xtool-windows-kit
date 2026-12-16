@@ -1,8 +1,10 @@
-<!-- Lookalike of the SwiftUI screens for the iPhone Preview panel:
-     ContentView (4 tabs), TodayView, TasksView + TaskEditor, CalendarView, TimerView, SettingsView.
+<!-- Lookalike of Stride's SwiftUI screens (the GymTracker project) for the iPhone Preview panel:
+     ContentView (4 tabs), TodayView, TasksView + TaskEditor, CalendarView, TimerView (Workout), SettingsView.
      Keep this in step with the SwiftUI code when the screens change.
      Not real: Apple Health numbers are samples, calendar events and notifications aren't shown. -->
 <style>
+  /* Brand.swift: Stride's colours, matching the app icon */
+  .gt { --st: #10ab6e; --st-teal: #065f5a; --st-grad: linear-gradient(135deg, #4ae8a1, #10ab6e 55%, #065f5a); --st-move: #ff455c; --st-steps: #2e9eff; }
   .gt { display: flex; flex-direction: column; height: 100%; position: relative; }
   .gt-page { flex: 1; min-height: 0; display: none; flex-direction: column; }
   .gt-page.on { display: flex; }
@@ -10,8 +12,8 @@
   .gt-scroll::-webkit-scrollbar { display: none; }
   .gt-nav { display: flex; align-items: center; padding: 6px 0 10px; }
   .gt-title { font-size: 34px; font-weight: 700; letter-spacing: .3px; flex: 1; }
-  .gt-icon-btn { background: none; border: none; color: var(--ios-green); font-size: 24px; cursor: pointer; padding: 0 0 0 14px; }
-  .gt-link { background: none; border: none; color: var(--ios-green); font: 17px -apple-system, system-ui, "Segoe UI", sans-serif; cursor: pointer; padding: 0; }
+  .gt-icon-btn { background: none; border: none; color: var(--st); font-size: 24px; cursor: pointer; padding: 0 0 0 14px; }
+  .gt-link { background: none; border: none; color: var(--st); font: 17px -apple-system, system-ui, "Segoe UI", sans-serif; cursor: pointer; padding: 0; }
   .gt-card { background: var(--ios-card); border-radius: 22px; padding: 16px; margin-bottom: 16px; }
   .gt-card-h { display: flex; align-items: center; font-weight: 600; margin-bottom: 10px; }
   .gt-card-h .r { margin-left: auto; font-weight: 400; font-size: 15px; color: var(--ios-secondary); }
@@ -37,7 +39,7 @@
   .gt-plan-h { display: flex; align-items: center; gap: 14px; }
   .gt-ring { width: 54px; height: 54px; flex: none; position: relative; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
   .gt-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
-  .gt-day { font-size: 12px; font-weight: 700; color: var(--ios-green); }
+  .gt-day { font-size: 12px; font-weight: 700; color: var(--st); }
   .gt-plan { font-size: 22px; font-weight: 700; }
   /* Tasks */
   .gt-chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0; scrollbar-width: none; }
@@ -47,23 +49,51 @@
   .gt-empty { text-align: center; padding: 40px 20px; color: var(--ios-secondary); }
   /* Calendar */
   .gt-mhead { display: flex; align-items: center; font-weight: 700; font-size: 20px; margin-bottom: 10px; }
-  .gt-mhead button { background: none; border: none; color: var(--ios-green); font-size: 20px; cursor: pointer; margin-left: 14px; }
+  .gt-mhead button { background: none; border: none; color: var(--st); font-size: 20px; cursor: pointer; margin-left: 14px; }
   .gt-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 6px; text-align: center; }
   .gt-wd { font-size: 12px; font-weight: 700; color: var(--ios-secondary); }
   .gt-dc { cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; }
   .gt-dc .n { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; }
-  .gt-dc.today .n { color: var(--ios-green); font-weight: 700; }
-  .gt-dc.sel .n { background: var(--ios-green); color: #fff; font-weight: 700; }
+  .gt-dc.today .n { color: var(--st); font-weight: 700; }
+  .gt-dc.sel .n { background: var(--st); color: #fff; font-weight: 700; }
   .gt-dots { display: flex; gap: 3px; height: 5px; }
   .gt-dots i { width: 5px; height: 5px; border-radius: 50%; }
-  /* Timer */
-  .gt-top { flex: none; background: var(--ios-sysbg); display: flex; flex-direction: column; align-items: center; padding-bottom: 24px; }
-  .gt-top .gt-title { align-self: stretch; padding: 6px 16px 0; }
-  .gt-timer { margin-top: 22px; font: 700 56px/1.1 ui-rounded, -apple-system, system-ui, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; color: var(--ios-secondary); }
+  /* Today: activity rings, gradient plan card, week strip */
+  .gt-date { font-size: 13px; font-weight: 600; color: var(--ios-secondary); margin: -8px 0 12px; }
+  .gt-act { display: flex; align-items: center; gap: 18px; }
+  .gt-act svg { width: 128px; height: 128px; flex: none; transform: rotate(-90deg); }
+  .gt-leg { display: flex; flex-direction: column; gap: 8px; }
+  .gt-leg .k { font-size: 12px; font-weight: 600; color: var(--ios-secondary); }
+  .gt-leg .v { font: 700 20px ui-rounded, -apple-system, system-ui, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+  .gt-leg .v small { font-size: 12px; color: var(--ios-secondary); }
+  .gt-sync { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ios-secondary); border-top: .5px solid var(--ios-separator); margin-top: 12px; padding-top: 10px; }
+  .gt-plancard { padding: 0; overflow: hidden; }
+  .gt-planhead { background: var(--st-grad); color: #fff; padding: 16px; }
+  .gt-planhead .k { font-size: 12px; font-weight: 700; opacity: .85; }
+  .gt-planhead .n { font-size: 28px; font-weight: 700; margin: 2px 0; }
+  .gt-planhead .gt-ring { color: #fff; }
+  .gt-pbtn { border: none; border-radius: 18px; padding: 9px 14px; font: 700 15px -apple-system, system-ui, "Segoe UI", sans-serif; cursor: pointer; }
+  .gt-pbtn.w { background: #fff; color: var(--st-teal); }
+  .gt-pbtn.g { background: rgba(255,255,255,.18); color: #fff; font-weight: 600; }
+  .gt-stats { display: flex; gap: 18px; margin: 4px 0 12px; }
+  .gt-stats .v { font: 700 22px ui-rounded, -apple-system, system-ui, "Segoe UI", sans-serif; }
+  .gt-week { display: flex; }
+  .gt-week > div { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--ios-secondary); }
+  .gt-week i { width: 30px; height: 30px; border-radius: 50%; background: var(--ios-separator); display: grid; place-items: center; font-style: normal; color: #fff; font-size: 13px; }
+  .gt-week i.on { background: var(--st-grad); }
+  .gt-week .today { color: var(--st); }
+  .gt-week .today i { box-shadow: 0 0 0 2px var(--ios-card), 0 0 0 4px var(--st); }
+  .gt-wicon { width: 38px; height: 38px; border-radius: 11px; background: var(--st-grad); display: grid; place-items: center; font-size: 18px; flex: none; }
+  /* Workout (TimerView) */
+  .gt-wring { position: relative; width: 250px; height: 250px; margin: 8px auto 22px; }
+  .gt-wring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .gt-wring .in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+  .gt-wring .k { font-size: 12px; font-weight: 700; color: var(--st); }
+  .gt-timer { font: 700 54px/1.1 ui-rounded, -apple-system, system-ui, "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; color: var(--ios-secondary); }
   .gt-timer.on { color: var(--ios-label); }
-  .gt-big { margin-top: 24px; width: 260px; height: 260px; border-radius: 50%; border: none; cursor: pointer; background: var(--ios-green); color: #fff; font: 900 48px ui-rounded, -apple-system, system-ui, "Segoe UI", sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,.33); transition: background-color .35s, transform .25s; }
-  .gt-big.on { background: var(--ios-red); }
-  .gt-big:active { transform: scale(.94); }
+  .gt-big { display: block; margin: 0 auto 8px; width: 260px; height: 64px; border-radius: 32px; border: none; cursor: pointer; background: var(--st); color: #fff; font: 700 22px -apple-system, system-ui, "Segoe UI", sans-serif; box-shadow: 0 6px 14px color-mix(in srgb, var(--st) 35%, transparent); transition: background-color .35s, transform .25s; }
+  .gt-big.on { background: var(--ios-red); box-shadow: 0 6px 14px color-mix(in srgb, var(--ios-red) 35%, transparent); }
+  .gt-big:active { transform: scale(.96); }
   .gt-dur { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
   /* Sheet (TaskEditor / Settings) */
   .gt-sheet { position: absolute; inset: 0; background: rgba(0,0,0,.35); display: none; z-index: 5; }
@@ -80,7 +110,7 @@
   .gt-seg button.on { background: var(--ios-card); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
   .gt-switch { width: 51px; height: 31px; border-radius: 16px; background: var(--ios-separator); position: relative; cursor: pointer; border: none; flex: none; transition: background .2s; }
   .gt-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.25); transition: transform .2s; }
-  .gt-switch.on { background: var(--ios-green); }
+  .gt-switch.on { background: var(--st); }
   .gt-switch.on::after { transform: translateX(20px); }
   .gt-foot { font-size: 13px; color: var(--ios-secondary); padding: 0 14px; margin: -12px 0 18px; }
   .gt-del { color: var(--ios-red); background: none; border: none; font: inherit; cursor: pointer; width: 100%; text-align: center; padding: 11px; }
@@ -88,15 +118,17 @@
   .gt-tabs { flex: none; display: flex; justify-content: space-around; padding: 6px 0 22px; background: var(--ios-sysbg); border-top: .5px solid var(--ios-separator); }
   .gt-tab { background: none; border: none; cursor: pointer; color: var(--ios-secondary); font: 500 10px -apple-system, system-ui, "Segoe UI", sans-serif; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 80px; }
   .gt-tab span { font-size: 22px; line-height: 26px; filter: grayscale(1); opacity: .6; }
-  .gt-tab.on { color: var(--ios-green); }
+  .gt-tab.on { color: var(--st); }
   .gt-tab.on span { filter: none; opacity: 1; }
 </style>
 
 <div class="gt">
   <div class="gt-page on" id="pToday"><div class="gt-scroll">
     <div class="gt-nav"><div class="gt-title" id="tGreeting"></div><button class="gt-icon-btn" id="tGear">⚙︎</button></div>
-    <div id="tHealth"></div>
-    <div class="gt-card" id="tPlan"></div>
+    <div class="gt-date" id="tDate"></div>
+    <div class="gt-card" id="tHealth"></div>
+    <div class="gt-card gt-plancard" id="tPlan"></div>
+    <div class="gt-card" id="tWeek"></div>
     <div class="gt-card" id="tDue"></div>
     <div class="gt-card" id="tWorkouts"></div>
   </div></div>
@@ -117,25 +149,27 @@
     <div class="gt-card" id="cAgenda"></div>
   </div></div>
 
-  <div class="gt-page" id="pTimer">
-    <div class="gt-top">
-      <div class="gt-title">Gym Tracker</div>
-      <div class="gt-timer" id="wTimer">00:00</div>
-      <button class="gt-big" id="wBtn">START</button>
+  <div class="gt-page" id="pTimer"><div class="gt-scroll">
+    <div class="gt-nav"><div class="gt-title">Workout</div></div>
+    <div class="gt-wring">
+      <svg viewBox="0 0 250 250"><defs><linearGradient id="wGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4ae8a1"/><stop offset=".55" stop-color="#10ab6e"/><stop offset="1" stop-color="#065f5a"/></linearGradient></defs>
+        <circle cx="125" cy="125" r="116" fill="none" stroke="var(--ios-separator)" stroke-width="18"/>
+        <circle id="wArc" cx="125" cy="125" r="116" fill="none" stroke="url(#wGrad)" stroke-width="18" stroke-linecap="round" stroke-dasharray="0 999"/></svg>
+      <div class="in"><div class="k" id="wPlan"></div><div class="gt-timer" id="wTimer">00:00</div><div class="gt-muted gt-small" id="wGoal">Goal 30 min</div></div>
     </div>
-    <div class="gt-scroll">
-      <div class="gt-sec">This week</div>
-      <div class="gt-card" style="display:flex;align-items:center"><div><div style="font-size:28px;font-weight:700" id="wWeek">00:00</div><div class="gt-muted" id="wCount">0 workouts</div></div><span style="margin-left:auto;font-size:30px">🔥</span></div>
-      <div class="gt-sec">Workouts</div>
-      <div class="gt-list" id="wList"></div>
-    </div>
-  </div>
+    <button class="gt-big" id="wBtn">▶︎ Start</button>
+    <div class="gt-sec">This week</div>
+    <div class="gt-card" style="display:flex;align-items:center"><div><div style="font-size:28px;font-weight:700" id="wWeek">00:00</div><div class="gt-muted" id="wCount">0 workouts</div></div><span style="margin-left:auto;font-size:30px">🔥</span></div>
+    <div class="gt-foot" id="wFoot" style="margin-top:-8px"></div>
+    <div class="gt-sec">Timed in Stride</div>
+    <div class="gt-list" id="wList"></div>
+  </div></div>
 
   <div class="gt-tabs">
     <button class="gt-tab on" data-p="pToday"><span>☀️</span>Today</button>
     <button class="gt-tab" data-p="pTasks"><span>☑️</span>Tasks</button>
     <button class="gt-tab" data-p="pCal"><span>📅</span>Calendar</button>
-    <button class="gt-tab" data-p="pTimer"><span>⏱️</span>Timer</button>
+    <button class="gt-tab" data-p="pTimer"><span>⏱️</span>Workout</button>
   </div>
 
   <div class="gt-sheet" id="sheet"><div class="gt-sheet-body" id="sheetBody"></div></div>
@@ -170,7 +204,12 @@
   if (s.reminderOn === undefined) s.reminderOn = true;
   s.reminderTime = s.reminderTime || '18:00';
   s.healthConnected = !!s.healthConnected; s.calendarSyncOn = !!s.calendarSyncOn;
+  s.goals = { move: 500, exercise: 30, steps: 8000, ...(s.goals || {}) };
   const save = () => window.preview.set('gymtracker', s);
+  // Sample Apple Health data (the real app reads Health, live)
+  const SAMPLE = { kcal: 412, min: 28, steps: 6842 };
+  const SAMPLE_WEEK = (ws) => [1, 3].map((d) => ({ start: ws.getTime() + d * DAY + 18 * 3600000, duration: [1930, 3084][d === 1 ? 0 : 1] }))
+    .filter((w) => w.start <= Date.now()).concat(s.workouts.filter((w) => w.start >= ws.getTime()));
   const dk = new Date(); const dayKey = dk.getFullYear() + '-' + (dk.getMonth() + 1) + '-' + dk.getDate();
   if (s.planDay !== dayKey) { s.planDay = dayKey; s.done = []; save(); }
 
@@ -205,37 +244,69 @@
   function renderToday() {
     const h = new Date().getHours();
     $('tGreeting').textContent = h >= 5 && h < 12 ? 'Good morning' : h < 17 && h >= 12 ? 'Good afternoon' : 'Good evening';
-    $('tHealth').innerHTML = s.healthConnected
-      ? '<div class="gt-tiles">' + [['🚶', '6,842', '', 'Steps today'], ['🔥', '412', 'kcal', 'Active energy'], ['🏃', '28', 'min', 'Exercise'], ['❤️', '72', 'bpm', 'Latest heart rate']]
-          .map(([i, v, u, l]) => '<div class="gt-tile">' + i + '<div class="v">' + v + '<small>' + u + '</small></div><div class="gt-muted gt-small">' + l + '</div></div>').join('') +
-        '</div><div class="gt-muted gt-small" style="margin:-8px 4px 12px">Sample numbers: the real app reads Apple Health.</div>'
-      : '<div class="gt-card"><div style="display:flex;gap:14px;align-items:center"><span style="font-size:40px">💗</span><div><div style="font-weight:600">Connect Apple Health</div><div class="gt-muted gt-small">See your steps, calories, exercise minutes, heart rate and Apple Watch workouts here.</div></div></div><button class="gt-btn-wide" style="background:#ff2d55" id="tConnect">Connect</button></div>';
-    if ($('tConnect')) $('tConnect').onclick = () => { s.healthConnected = true; save(); renderToday(); };
+    $('tDate').textContent = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).toUpperCase();
 
+    // Activity rings (sample Health numbers) against the daily goals
+    if (s.healthConnected) {
+      const rings = [[SAMPLE.kcal / s.goals.move, 'var(--st-move)', 57.5], [SAMPLE.min / s.goals.exercise, 'var(--st)', 41.5], [SAMPLE.steps / s.goals.steps, 'var(--st-steps)', 25.5]];
+      const svg = rings.map(([p, c, r]) => { const C = 2 * Math.PI * r; return '<circle cx="64" cy="64" r="' + r + '" fill="none" stroke="' + c + '" stroke-opacity=".18" stroke-width="13"/><circle cx="64" cy="64" r="' + r + '" fill="none" stroke="' + c + '" stroke-width="13" stroke-linecap="round" stroke-dasharray="' + Math.max(.01, Math.min(p, 1)) * C + ' ' + C + '"/>'; }).join('');
+      const leg = (k, c, v, g, u) => '<div><div class="k">' + k + '</div><div class="v" style="color:' + c + '">' + v.toLocaleString() + '<small>/' + g.toLocaleString() + (u ? ' ' + u : '') + '</small></div></div>';
+      $('tHealth').innerHTML = '<div class="gt-act"><svg viewBox="0 0 128 128">' + svg + '</svg><div class="gt-leg">' +
+        leg('Move', 'var(--st-move)', SAMPLE.kcal, s.goals.move, 'kcal') + leg('Exercise', 'var(--st)', SAMPLE.min, s.goals.exercise, 'min') + leg('Steps', 'var(--st-steps)', SAMPLE.steps, s.goals.steps, '') + '</div></div>' +
+        '<div class="gt-small" style="margin-top:10px">❤️ Latest heart rate <b>72 bpm</b></div>' +
+        '<div class="gt-sync">✅ Synced with Health just now (sample numbers)<span style="margin-left:auto">↻</span></div>';
+    } else {
+      $('tHealth').innerHTML = '<div style="display:flex;gap:14px;align-items:center"><span style="font-size:40px">💗</span><div><div style="font-weight:600">Connect Apple Health</div><div class="gt-muted gt-small">See your steps, calories, exercise minutes, heart rate and Apple Watch workouts here. They update live.</div></div></div><button class="gt-btn-wide" style="background:#ff2d55" id="tConnect">Connect</button>';
+      $('tConnect').onclick = () => { s.healthConnected = true; save(); renderToday(); };
+    }
+
+    // Today's plan on the brand gradient
     const plan = WEEK[new Date().getDay()];
     const done = plan.exercises.filter((e) => s.done.includes(e.name)).length, total = plan.exercises.length;
-    const C = 2 * Math.PI * 23.5;
-    $('tPlan').innerHTML = '<div class="gt-plan-h"><div class="gt-ring"><svg viewBox="0 0 54 54"><circle cx="27" cy="27" r="23.5" fill="none" stroke="var(--ios-green)" stroke-opacity=".2" stroke-width="7"/><circle cx="27" cy="27" r="23.5" fill="none" stroke="var(--ios-green)" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + (C * done / total) + ' ' + C + '"/></svg>' + done + '/' + total + '</div>' +
-      '<div><div class="gt-day">' + new Date().toLocaleDateString(undefined, { weekday: 'long' }).toUpperCase() + '</div><div class="gt-plan">' + plan.name + '</div><div class="gt-small" style="color:' + (done === total ? 'var(--ios-green)' : 'var(--ios-secondary)') + '">' + (done === total ? 'Plan complete! 🎉' : plan.focus) + '</div></div></div>' +
-      '<div style="border-top:.5px solid var(--ios-separator);margin-top:12px"></div><div id="tEx"></div>';
+    const C = 2 * Math.PI * 23;
+    const running = s.activeStart != null;
+    $('tPlan').innerHTML = '<div class="gt-planhead"><div style="display:flex;align-items:flex-start"><div style="flex:1"><div class="k">' + (plan.rest ? 'TODAY · REST DAY' : 'TODAY\'S WORKOUT') + '</div><div class="n">' + plan.name + '</div><div class="gt-small" style="opacity:.9">' + (done === total ? 'Plan complete! Great work.' : plan.focus) + '</div></div>' +
+      '<div class="gt-ring" style="width:52px;height:52px"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="23" fill="none" stroke="#fff" stroke-opacity=".25" stroke-width="6"/><circle cx="26" cy="26" r="23" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + Math.max(.01, C * done / total) + ' ' + C + '"/></svg>' + done + '/' + total + '</div></div>' +
+      '<div style="display:flex;gap:10px;margin-top:10px"><button class="gt-pbtn w" id="tStart">' + (running ? '⏱ Workout running' : '▶︎ Start workout') + '</button><button class="gt-pbtn g" id="tToggle">' + (s.hidePlan ? '⌄ Show exercises' : '⌃ Hide exercises') + '</button></div></div>' +
+      '<div id="tEx" style="padding:4px 16px' + (s.hidePlan ? ';display:none' : '') + '"></div>';
     for (const e of plan.exercises) {
       const on = s.done.includes(e.name);
       const r = document.createElement('div'); r.className = 'gt-row'; r.style.cursor = 'pointer';
-      r.innerHTML = checkHTML(on, 'var(--ios-green)') + '<div class="gt-text"><div class="t' + (on ? ' done' : '') + '">' + e.name + '</div><div class="gt-muted gt-small">' + e.detail + '</div></div>';
+      r.innerHTML = checkHTML(on, 'var(--st)') + '<div class="gt-text"><div class="t' + (on ? ' done' : '') + '">' + e.name + '</div><div class="gt-muted gt-small">' + e.detail + '</div></div>';
       r.onclick = () => { s.done = on ? s.done.filter((n) => n !== e.name) : s.done.concat(e.name); save(); renderToday(); };
       $('tEx').appendChild(r);
     }
+    $('tStart').onclick = () => { if (s.activeStart == null) { s.activeStart = Date.now(); save(); } renderAll(); showTab('pTimer'); };
+    $('tToggle').onclick = () => { s.hidePlan = !s.hidePlan; save(); renderToday(); };
+
+    // This week: Health + Watch workouts when connected, else the timer's
+    const ws = weekStart();
+    const wk = s.healthConnected ? SAMPLE_WEEK(ws) : s.workouts.filter((w) => w.start >= ws.getTime());
+    const mins = Math.floor(wk.reduce((a, w) => a + w.duration, 0) / 60);
+    const days = new Set(wk.map((w) => sod(w.start).getTime()));
+    let strip = '';
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(ws); d.setDate(ws.getDate() + i);
+      strip += '<div class="' + (sameDay(d, new Date()) ? 'today' : '') + '">' + d.toLocaleDateString(undefined, { weekday: 'narrow' }) + '<i class="' + (days.has(d.getTime()) ? 'on' : '') + '">' + (days.has(d.getTime()) ? '✓' : '') + '</i></div>';
+    }
+    $('tWeek').innerHTML = '<div class="gt-card-h" style="color:var(--st)">🔥 This week<span class="r">' + (s.healthConnected ? 'Health + Watch' : '') + '</span></div>' +
+      '<div class="gt-stats"><div><div class="v">' + wk.length + '</div><div class="gt-muted gt-small">' + (wk.length === 1 ? 'workout' : 'workouts') + '</div></div><div><div class="v">' + (mins >= 60 ? Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm' : mins + 'm') + '</div><div class="gt-muted gt-small">active time</div></div></div>' +
+      '<div class="gt-week">' + strip + '</div>';
 
     const due = s.todos.filter(dueByToday).sort((a, b) => a.due - b.due);
-    $('tDue').innerHTML = '<div class="gt-card-h" style="color:#007aff">☑️ Due today<span class="r">' + (due.length ? due.length + ' left' : '') + '</span></div>' + (due.length ? '' : '<div class="gt-muted">Nothing due today. Nice work! 🎉</div>');
+    $('tDue').innerHTML = '<div class="gt-card-h" style="color:#007aff">☑️ Due today<span class="r">' + (due.length ? due.length + ' left' : '') + '</span></div>' + (due.length ? '' : '<div class="gt-muted">✔︎ Nothing due today. Nice work!</div>');
     due.forEach((t) => $('tDue').appendChild(taskRow(t)));
 
     // Recent workouts from Health (Apple Watch), shown whenever Health is connected
     $('tWorkouts').style.display = s.healthConnected ? '' : 'none';
     $('tWorkouts').innerHTML = '<div class="gt-card-h" style="color:#ff2d55">⌚️ Recent workouts<span class="r">from Health</span></div>' +
       [['🏃', 'Run', 'Sun 7:42 AM · Apple Watch', '32:10', '318 kcal'], ['🏋️', 'Strength', 'Sat 6:05 PM · Apple Watch', '51:24', '287 kcal']]
-        .map(([i, n, sub, d, k]) => '<div class="gt-row" style="align-items:center"><span style="font-size:22px;width:32px;text-align:center">' + i + '</span><div style="flex:1"><div style="font-weight:600">' + n + '</div><div class="gt-muted gt-small">' + sub + '</div></div><div style="text-align:right"><div style="font-weight:700">' + d + '</div><div class="gt-muted gt-small">' + k + '</div></div></div>').join('') +
-      '<div class="gt-muted gt-small" style="margin-top:6px">Sample workouts. If none show in the real app: Health app → profile → Apps → GymTracker → turn on Workouts.</div>';
+        .map(([i, n, sub, d, k]) => '<div class="gt-row" style="align-items:center"><span class="gt-wicon">' + i + '</span><div style="flex:1"><div style="font-weight:600">' + n + '</div><div class="gt-muted gt-small">' + sub + '</div></div><div style="text-align:right"><div style="font-weight:700">' + d + '</div><div class="gt-muted gt-small">' + k + '</div></div></div>').join('') +
+      '<div class="gt-muted gt-small" style="margin-top:6px">Sample workouts. If none show in the real app: Health app → profile → Apps → Stride → turn on Workouts.</div>';
+  }
+  function weekStart() {
+    let first = 1; try { const l = new Intl.Locale(navigator.language); const wi = l.weekInfo || l.getWeekInfo(); if (wi) first = wi.firstDay % 7; } catch (e) {}
+    const ws = sod(new Date()); ws.setDate(ws.getDate() - ((ws.getDay() - first + 7) % 7)); return ws;
   }
   $('tGear').onclick = openSettings;
 
@@ -299,7 +370,7 @@
     }
     const tasks = s.todos.filter((t) => t.due != null && sameDay(t.due, selected)).sort((a, b) => (a.done - b.done) || a.due - b.due);
     const a = $('cAgenda');
-    a.innerHTML = '<div class="gt-card-h" style="color:var(--ios-green)">📅 ' + selected.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) + '</div>' +
+    a.innerHTML = '<div class="gt-card-h" style="color:var(--st)">📅 ' + selected.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) + '</div>' +
       (tasks.length ? '' : '<div class="gt-muted">Nothing planned. Tap ⊕ to add a task for this day.</div>');
     tasks.forEach((t) => a.appendChild(taskRow(t)));
     a.insertAdjacentHTML('beforeend', '<div class="gt-muted gt-small" style="margin-top:10px">Your iPhone calendar events (incl. Google) appear here in the real app.</div>');
@@ -355,12 +426,20 @@
   // ---- SettingsView sheet ----
   function openSettings() {
     function draw() {
+      const stepper = (label, key, step, min, max) => '<div class="gt-field"><span>' + label + '</span><span class="gt-seg" style="flex:none"><button data-g="' + key + '" data-d="' + (-step) + '" data-min="' + min + '">−</button><button data-g="' + key + '" data-d="' + step + '" data-max="' + max + '">+</button></span></div>';
       $('sheetBody').innerHTML =
         '<div class="gt-sheet-nav"><span></span><span>Settings</span><button class="gt-link" id="sDone" style="font-weight:700">Done</button></div>' +
+        '<div class="gt-form"><div class="gt-field" style="justify-content:flex-start;gap:14px"><span class="gt-wicon" style="width:52px;height:52px;border-radius:12px;color:#fff;font-size:26px;font-weight:900">✓</span><div><div style="font-size:20px;font-weight:700">Stride</div><div class="gt-muted gt-small">Workouts, tasks and Health in one place</div></div></div></div>' +
         '<div class="gt-sec" style="padding-top:0">Apple Health &amp; Watch</div><div class="gt-form">' +
-        (s.healthConnected ? '<div class="gt-field" style="color:var(--ios-green)">✅ Connected to Apple Health</div>' : '<div class="gt-field"><button class="gt-link" id="sConnect">💗 Connect Apple Health</button></div>') +
-        '<div class="gt-field"><span>Save timer workouts to Health</span><button class="gt-switch on"></button></div></div>' +
-        '<div class="gt-foot">Your Apple Watch saves workouts, steps and heart rate to Health, and GymTracker reads them from there.</div>' +
+        (s.healthConnected
+          ? '<div class="gt-field"><span>Status</span><span style="color:var(--st)">✅ Connected</span></div><div class="gt-field"><span>Last synced</span><span class="gt-muted">now</span></div><div class="gt-field"><span>Saving workouts</span><span class="gt-muted">Allowed</span></div>' +
+            '<div class="gt-field"><button class="gt-link">🔄 Sync now</button></div><div class="gt-field"><button class="gt-link">💗 Ask for Health access again</button></div>' +
+            '<div class="gt-field"><span>Save timed workouts to Health</span><button class="gt-switch on"></button></div>'
+          : '<div class="gt-field"><button class="gt-link" id="sConnect">💗 Connect Apple Health</button></div>') + '</div>' +
+        '<div class="gt-foot">Your Apple Watch saves workouts, steps and heart rate to Health, and Stride reads them from there, updating live while the app is open.</div>' +
+        '<div class="gt-sec" style="padding-top:0">Daily goals</div><div class="gt-form">' +
+        stepper('Move: ' + s.goals.move + ' kcal', 'move', 50, 100, 2000) + stepper('Exercise: ' + s.goals.exercise + ' min', 'exercise', 5, 10, 180) + stepper('Steps: ' + s.goals.steps, 'steps', 500, 1000, 30000) + '</div>' +
+        '<div class="gt-foot">The rings on Today fill up as you reach these.</div>' +
         '<div class="gt-sec" style="padding-top:0">Calendar &amp; Google</div><div class="gt-form"><div class="gt-field"><span>Add due dates to Calendar</span><button class="gt-switch' + (s.calendarSyncOn ? ' on' : '') + '" id="sCal"></button></div>' +
         (s.calendarSyncOn ? '<div class="gt-field"><span>Calendar</span><span class="gt-muted">Default calendar ›</span></div>' : '') + '</div>' +
         '<div class="gt-foot">To sync with Google Calendar, add your Google account on your iPhone: Settings → Apps → Calendar → Calendar Accounts → Add Account → Google. Then pick your Google calendar above.</div>' +
@@ -369,6 +448,11 @@
         '<div class="gt-foot">You get today\'s plan at this time, unless you\'ve already finished it.</div>';
       $('sDone').onclick = () => { closeSheet(); renderAll(); };
       if ($('sConnect')) $('sConnect').onclick = () => { s.healthConnected = true; save(); draw(); };
+      document.querySelectorAll('[data-g]').forEach((b) => b.onclick = () => {
+        const k = b.dataset.g, v = s.goals[k] + Number(b.dataset.d);
+        if ((b.dataset.min && v < Number(b.dataset.min)) || (b.dataset.max && v > Number(b.dataset.max))) return;
+        s.goals[k] = v; save(); draw();
+      });
       $('sCal').onclick = () => { s.calendarSyncOn = !s.calendarSyncOn; save(); draw(); };
       $('sRem').onclick = () => { s.reminderOn = !s.reminderOn; save(); draw(); };
       if ($('sTime')) { $('sTime').value = s.reminderTime; $('sTime').onchange = (e) => { s.reminderTime = e.target.value || '18:00'; save(); }; }
@@ -379,17 +463,24 @@
 
   // ---- TimerView ----
   function fmt(sec) { const t = Math.floor(sec), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), x = t % 60; return h > 0 ? h + ':' + pad(m) + ':' + pad(x) : pad(m) + ':' + pad(x); }
-  function tick() { const r = s.activeStart != null; $('wTimer').textContent = fmt(r ? (Date.now() - s.activeStart) / 1000 : 0); $('wTimer').classList.toggle('on', r); }
+  function tick() {
+    const r = s.activeStart != null, el = r ? (Date.now() - s.activeStart) / 1000 : 0;
+    $('wTimer').textContent = fmt(el); $('wTimer').classList.toggle('on', r);
+    const C = 2 * Math.PI * 116, p = Math.min(el / (s.goals.exercise * 60), 1);
+    $('wArc').setAttribute('stroke-dasharray', Math.max(.01, p * C) + ' ' + C);
+  }
   function renderTimer() {
     const r = s.activeStart != null;
-    $('wBtn').textContent = r ? 'STOP' : 'START'; $('wBtn').classList.toggle('on', r); tick();
-    let first = 1; try { const l = new Intl.Locale(navigator.language); const wi = l.weekInfo || l.getWeekInfo(); if (wi) first = wi.firstDay % 7; } catch (e) {}
-    const ws = sod(new Date()); ws.setDate(ws.getDate() - ((ws.getDay() - first + 7) % 7));
-    const week = s.workouts.filter((w) => w.start >= ws.getTime());
+    $('wBtn').textContent = r ? '■ Stop' : '▶︎ Start'; $('wBtn').classList.toggle('on', r);
+    $('wPlan').textContent = WEEK[new Date().getDay()].name.toUpperCase();
+    $('wGoal').textContent = 'Goal ' + s.goals.exercise + ' min'; tick();
+    const ws = weekStart();
+    const week = s.healthConnected ? SAMPLE_WEEK(ws) : s.workouts.filter((w) => w.start >= ws.getTime());
     $('wWeek').textContent = fmt(week.reduce((a, w) => a + w.duration, 0));
     $('wCount').textContent = week.length + ' workout' + (week.length === 1 ? '' : 's');
-    const l = $('wList'); l.innerHTML = s.workouts.length ? '' : '<div class="gt-row gt-muted">No workouts yet. Tap START to begin.</div>';
-    for (const w of s.workouts) l.insertAdjacentHTML('beforeend', '<div class="gt-row"><span>' + new Date(w.start).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + '</span><span class="gt-dur">' + fmt(w.duration) + '</span></div>');
+    $('wFoot').textContent = s.healthConnected ? '💗 Workouts you time here are saved to Apple Health, and this total includes your Apple Watch workouts.' : '';
+    const l = $('wList'); l.innerHTML = s.workouts.length ? '' : '<div class="gt-row gt-muted">No workouts yet. Tap Start to begin.</div>';
+    for (const w of s.workouts) l.insertAdjacentHTML('beforeend', '<div class="gt-row"><span style="color:var(--st)">⏱</span><span>' + new Date(w.start).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + '</span><span class="gt-dur">' + fmt(w.duration) + '</span></div>');
   }
   $('wBtn').onclick = () => {
     if (s.activeStart != null) { s.workouts.unshift({ id: String(Date.now()), start: s.activeStart, duration: (Date.now() - s.activeStart) / 1000 }); s.activeStart = null; }
@@ -398,10 +489,11 @@
   };
 
   // ---- TabView ----
-  document.querySelectorAll('.gt-tab').forEach((tab) => tab.onclick = () => {
-    document.querySelectorAll('.gt-tab').forEach((t) => t.classList.toggle('on', t === tab));
-    document.querySelectorAll('.gt-page').forEach((p) => p.classList.toggle('on', p.id === tab.dataset.p));
-  });
+  function showTab(id) {
+    document.querySelectorAll('.gt-tab').forEach((t) => t.classList.toggle('on', t.dataset.p === id));
+    document.querySelectorAll('.gt-page').forEach((p) => p.classList.toggle('on', p.id === id));
+  }
+  document.querySelectorAll('.gt-tab').forEach((tab) => tab.onclick = () => showTab(tab.dataset.p));
 
   function renderAll() { renderToday(); renderTasks(); renderCal(); renderTimer(); }
   setInterval(tick, 1000);

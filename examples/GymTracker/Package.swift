@@ -9,16 +9,27 @@ let package = Package(
         .macOS(.v14),
     ],
     products: [
-        // An xtool project should contain exactly one library product,
-        // representing the main app.
+        // The app. xtool.yml names it with `product:`.
         .library(
             name: "GymTracker",
             targets: ["GymTracker"]
         ),
+        // The Home Screen widget, listed under `extensions:` in xtool.yml.
+        .library(
+            name: "GymTrackerWidget",
+            targets: ["GymTrackerWidget"]
+        ),
     ],
     targets: [
+        // The weekly workout plan, shared by the app and the widget.
+        .target(name: "GymPlan"),
         .target(
-            name: "GymTracker"
+            name: "GymTracker",
+            dependencies: ["GymPlan"]
+        ),
+        .target(
+            name: "GymTrackerWidget",
+            dependencies: ["GymPlan"]
         ),
     ]
 )
