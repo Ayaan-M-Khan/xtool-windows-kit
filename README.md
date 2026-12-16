@@ -1,5 +1,6 @@
 # XCode-VS
 
+[![GitHub release](https://img.shields.io/github/v/release/Ayaan-M-Khan/XCode-VS)](https://github.com/Ayaan-M-Khan/XCode-VS/releases/latest)
 [![VS Code Marketplace version](https://vsmarketplacebadges.dev/version-short/AyaanKhan.iphone-preview.svg)](https://marketplace.visualstudio.com/items?itemName=AyaanKhan.iphone-preview)
 [![VS Code Marketplace installs](https://vsmarketplacebadges.dev/installs-short/AyaanKhan.iphone-preview.svg)](https://marketplace.visualstudio.com/items?itemName=AyaanKhan.iphone-preview)
 
