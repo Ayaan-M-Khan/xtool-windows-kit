@@ -7,7 +7,7 @@
 
 ## 0.3.1
 
-- First Marketplace release: icon and listing page. The panel is unchanged from 0.3.0.
+- Icon and Marketplace listing page. The panel is unchanged from 0.3.0.
 
 ## 0.3.0
 

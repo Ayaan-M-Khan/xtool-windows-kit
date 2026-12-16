@@ -199,7 +199,7 @@ if ($SkipExtension) {
   # Earlier versions of this kit installed it as local.iphone-preview; remove that so the two don't clash.
   Invoke-Quiet { & code --uninstall-extension local.iphone-preview } | Out-Null
   # From the Marketplace, so VS Code keeps it up to date; the copy in this folder is the offline fallback.
-  Invoke-Quiet { & code --install-extension ayaan-m-khan.iphone-preview --force } | Out-Null
+  Invoke-Quiet { & code --install-extension AyaanKhan.iphone-preview --force } | Out-Null
   if ($LASTEXITCODE -eq 0) {
     $installedFrom = 'iPhone Preview from the Marketplace'
   } else {
