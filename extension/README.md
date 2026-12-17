@@ -1,8 +1,8 @@
-# iPhone Preview
+# Pocket Canvas
 
 An Xcode-style canvas for [xtool](https://github.com/xtool-org/xtool) iPhone apps, right beside your code. Made for building iPhone apps where Xcode's previews and simulator don't run: Windows (through WSL) and Linux.
 
-![iPhone Preview in VS Code's dark theme: an outline of the screen on the left, an iPhone frame with the "Push Day" title selected in the middle, and the inspector on the right](https://raw.githubusercontent.com/Ayaan-M-Khan/XCode-VS/main/docs/preview-dark.png)
+![Pocket Canvas in VS Code's dark theme: an outline of the screen on the left, an iPhone frame with the "Push Day" title selected in the middle, and the inspector on the right](https://raw.githubusercontent.com/Ayaan-M-Khan/xtool-windows-kit/main/docs/preview-dark.png)
 
 ## Features
 
@@ -12,13 +12,13 @@ Click **+** in the toolbar (Ctrl+Shift+L) and drag a view (Text, Button, Toggle,
 
 The code always lands somewhere that compiles: beside the view you dropped on, or beside the view around it when that spot would break the code. Snippets use `.constant(…)` bindings, so they build straight away.
 
-![Dragging a Toggle from the Library onto the phone: a blue line under "Connect Apple Health" shows where it will be added](https://raw.githubusercontent.com/Ayaan-M-Khan/XCode-VS/main/docs/library-drag.png)
+![Dragging a Toggle from the Library onto the phone: a blue line under "Connect Apple Health" shows where it will be added](https://raw.githubusercontent.com/Ayaan-M-Khan/xtool-windows-kit/main/docs/library-drag.png)
 
 ### Link to code, highlighted in blue
 
 Point at an element on the phone and its SwiftUI code lights up blue in the editor, with a `File.swift:line` tag on the element. Select it to open the code; double-click to jump into it. The other way round works too: put the cursor in a view, or hover over one, and the matching elements light up blue on the phone.
 
-![The selected "Connect Apple Health" text tagged TodayView.swift:98 with its code in the inspector, a hovered title tagged WorkoutPlan.swift:38, and the Connect button outlined in blue because the editor's cursor is in its code](https://raw.githubusercontent.com/Ayaan-M-Khan/XCode-VS/main/docs/link-to-code.png)
+![The selected "Connect Apple Health" text tagged TodayView.swift:98 with its code in the inspector, a hovered title tagged WorkoutPlan.swift:38, and the Connect button outlined in blue because the editor's cursor is in its code](https://raw.githubusercontent.com/Ayaan-M-Khan/xtool-windows-kit/main/docs/link-to-code.png)
 
 Elements are matched to code by their text, including interpolated text such as `"Goal \(minutes) min"`, and by the texts around them. To link an element by hand, add `data-swift="Text(\"Exact code\")"` to it in `screen.html`.
 
@@ -32,15 +32,15 @@ Elements are matched to code by their text, including interpolated text such as 
 - **Resizable panels**: drag the divider beside the outline or inspector to resize it, drag it to the edge to close the panel, and double-click it to reset. Widths are remembered.
 - **Light / Dark** for the phone screen. The panel itself follows your VS Code theme, and the outline and inspector hide on narrow panels.
 
-![iPhone Preview in VS Code's light theme, showing a calendar screen with the phone in dark mode](https://raw.githubusercontent.com/Ayaan-M-Khan/XCode-VS/main/docs/preview-light.png)
+![Pocket Canvas in VS Code's light theme, showing a calendar screen with the phone in dark mode](https://raw.githubusercontent.com/Ayaan-M-Khan/xtool-windows-kit/main/docs/preview-light.png)
 
 ## Getting started
 
-1. **Set up xtool.** On Windows, the [XCode-VS kit](https://github.com/Ayaan-M-Khan/XCode-VS) installs everything with one script: WSL, Swift, xtool, a reliable iPhone connection, and this extension. On Linux, follow [xtool's install guide](https://github.com/xtool-org/xtool).
+1. **Set up xtool.** On Windows, the [xtool-windows-kit](https://github.com/Ayaan-M-Khan/xtool-windows-kit) installs everything with one script: WSL, Swift, xtool, a reliable iPhone connection, and this extension. On Linux, follow [xtool's install guide](https://github.com/xtool-org/xtool).
 2. **Open an xtool project** (a folder with `xtool.yml`). On Windows, open it in WSL with VS Code's WSL extension, so **Run on iPhone** can call `xtool dev`.
-3. **Add a preview screen** at `.preview/screen.html`. Projects made with the kit's `xtool-kit new` already have one. Otherwise, start from the [starter screen](https://github.com/Ayaan-M-Khan/XCode-VS/blob/main/templates/preview/screen.html), a lookalike of a new xtool app's "Hello, world!" screen.
+3. **Add a preview screen** at `.preview/screen.html`. Projects made with the kit's `xtool-kit new` already have one. Otherwise, start from the [starter screen](https://github.com/Ayaan-M-Khan/xtool-windows-kit/blob/main/templates/preview/screen.html), a lookalike of a new xtool app's "Hello, world!" screen.
 
-The panel opens beside the editor when an xtool project opens. You can also click **iPhone Preview** in the status bar or the phone icon on a `.swift` file's tab.
+The panel opens beside the editor when an xtool project opens. You can also click **Pocket Canvas** in the status bar or the phone icon on a `.swift` file's tab.
 
 ## How the preview works
 
@@ -57,11 +57,11 @@ The panel shows `.preview/screen.html`: a clickable HTML lookalike of your app's
 
 | Command | What it does |
 | --- | --- |
-| **iPhone Preview: Open Preview** | Opens the panel beside the editor |
-| **iPhone Preview: Run on iPhone (xtool dev)** | Builds, signs and installs the app on your iPhone. Runs your `xtool dev: run on iPhone` task if the project has one, otherwise `xtool dev` in the project folder |
-| **iPhone Preview: Edit Preview Screen** | Opens `.preview/screen.html` |
-| **iPhone Preview: Show Library** | Opens the Library of SwiftUI views (Ctrl+Shift+L in the panel) |
-| **iPhone Preview: Show in iPhone Preview** | Highlights the elements for the SwiftUI view at the cursor (also in the editor's right-click menu) |
+| **Pocket Canvas: Open Preview** | Opens the panel beside the editor |
+| **Pocket Canvas: Run on iPhone (xtool dev)** | Builds, signs and installs the app on your iPhone. Runs your `xtool dev: run on iPhone` task if the project has one, otherwise `xtool dev` in the project folder |
+| **Pocket Canvas: Edit Preview Screen** | Opens `.preview/screen.html` |
+| **Pocket Canvas: Show Library** | Opens the Library of SwiftUI views (Ctrl+Shift+L in the panel) |
+| **Pocket Canvas: Show in Pocket Canvas** | Highlights the elements for the SwiftUI view at the cursor (also in the editor's right-click menu) |
 
 `iphonePreview.openOnStartup` (default `true`): open the panel when an xtool project opens.
 
@@ -70,4 +70,4 @@ The panel shows `.preview/screen.html`: a clickable HTML lookalike of your app's
 - [xtool](https://github.com/xtool-org/xtool) on the `PATH` where the project runs (WSL or Linux), set up with `xtool setup`
 - An iPhone and an Apple ID for **Run on iPhone**. With a free Apple ID, apps expire after 7 days; run again to refresh them.
 
-Not affiliated with Apple or the xtool project. MIT licensed; source and issues on [GitHub](https://github.com/Ayaan-M-Khan/XCode-VS).
+Not affiliated with Apple or the xtool project. MIT licensed; source and issues on [GitHub](https://github.com/Ayaan-M-Khan/xtool-windows-kit).

@@ -1,18 +1,18 @@
 # xtool Windows Kit
 
 [![GitHub release](https://img.shields.io/github/v/release/Ayaan-M-Khan/xtool-windows-kit)](https://github.com/Ayaan-M-Khan/xtool-windows-kit/releases/latest)
-[![GitHub downloads](https://img.shields.io/github/downloads/Ayaan-M-Khan/XCode-VS/total)](https://github.com/Ayaan-M-Khan/xtool-windows-kit/releases)
+[![GitHub downloads](https://img.shields.io/github/downloads/Ayaan-M-Khan/xtool-windows-kit/total)](https://github.com/Ayaan-M-Khan/xtool-windows-kit/releases)
 [![VS Code Marketplace version](https://vsmarketplacebadges.dev/version-short/AyaanKhan.iphone-preview.svg)](https://marketplace.visualstudio.com/items?itemName=AyaanKhan.iphone-preview)
 [![VS Code Marketplace installs](https://vsmarketplacebadges.dev/installs-short/AyaanKhan.iphone-preview.svg)](https://marketplace.visualstudio.com/items?itemName=AyaanKhan.iphone-preview)
 [![License: MIT](https://img.shields.io/github/license/Ayaan-M-Khan/xtool-windows-kit)](LICENSE)
 
 **Build iPhone apps on a Windows PC, no Mac needed.** One setup script installs [xtool](https://github.com/xtool-org/xtool) in WSL, connects Ubuntu to your iPhone, and adds an Xcode-style preview panel to VS Code.
 
-![The iPhone Preview panel in VS Code's dark theme: an outline of the GymTracker screen on the left, an iPhone 17 Pro frame showing the Today tab with the "Push Day" title selected, and the inspector on the right showing its font, colour and frame](docs/preview-dark.png)
+![The Pocket Canvas panel in VS Code's dark theme: an outline of the GymTracker screen on the left, an iPhone 17 Pro frame showing the Today tab with the "Push Day" title selected, and the inspector on the right showing its font, colour and frame](docs/preview-dark.png)
 
 [Install](#install) · [Make an app](#make-an-app) · [Preview panel](#the-preview-panel) · [Troubleshooting](#troubleshooting) · [Security](#security) · [Legal](#legal)
 
-The Windows kit version is in [VERSION](VERSION). The bundled iPhone Preview extension has its own version in [extension/package.json](extension/package.json).
+The Windows kit version is in [VERSION](VERSION). The bundled Pocket Canvas extension has its own version in [extension/package.json](extension/package.json).
 
 ## What's in the kit
 
@@ -23,7 +23,7 @@ xtool, by the xtool-org team, does the real work: it builds a Swift package into
 | **`setup.ps1`** | Follows xtool's Linux/Windows install guide for you: WSL and Ubuntu, Swift 6.4, usbmuxd, libimobiledevice, xtool, then `xtool setup` |
 | **iPhone connection** | Connects Ubuntu to your phone through Apple Devices on Windows. It avoids the `muxError` that usbipd often causes ([xtool issue #19](https://github.com/xtool-org/xtool/issues/19#issuecomment-2898986718)) |
 | **`xtool-kit`** | A command in Ubuntu: `new`, `open`, `run` and `doctor` |
-| **iPhone Preview** | A VS Code panel with a phone-shaped preview of your screen and a **Run on iPhone** button. Also on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=AyaanKhan.iphone-preview) |
+| **Pocket Canvas** | A VS Code panel with a phone-shaped preview of your screen and a **Run on iPhone** button. Also on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=AyaanKhan.iphone-preview) |
 | **`examples/GymTracker`** | **Stride**, a full SwiftUI app to learn from: activity rings and workouts from Apple Health, a workout streak, a daily plan, to-do lists, a calendar that syncs to your iPhone, a timer and a Home Screen widget (the widget needs the xtool 2.0 beta). See [its README](examples/GymTracker/README.md) |
 
 ## Install
@@ -60,7 +60,7 @@ Open **Ubuntu** from the Start menu:
 ```bash
 xtool-kit doctor          # checks Swift, xtool, the iPhone SDK, the connection and the iPhone
 xtool-kit new MyApp       # creates ~/MyApp
-xtool-kit open MyApp      # opens it in VS Code with the iPhone Preview panel
+xtool-kit open MyApp      # opens it in VS Code with the Pocket Canvas panel
 ```
 
 In VS Code, edit `Sources/MyApp/ContentView.swift`, then press **Ctrl+Shift+B** (or click **Run on iPhone**) to build it and install it on your phone. The first build takes a few minutes; later ones are quick.
@@ -85,7 +85,7 @@ Apple's simulator and SwiftUI previews only run on a Mac, so there's no iPhone s
 
 Drag the divider beside the outline or inspector to resize it. Drag a panel to the edge to close it, or double-click a divider to reset it.
 
-![The iPhone Preview panel mid-resize: the outline's divider is highlighted in blue and dragged wider so the outline's rows show in full, with "Pull Day" selected on the phone and its font, colour and frame in the inspector](docs/preview-resize.png)
+![The Pocket Canvas panel mid-resize: the outline's divider is highlighted in blue and dragged wider so the outline's rows show in full, with "Pull Day" selected on the phone and its font, colour and frame in the inspector](docs/preview-resize.png)
 
 The panel follows your VS Code theme, and the phone has its own Light/Dark switch.
 
@@ -97,7 +97,7 @@ The panel follows your VS Code theme, and the phone has its own Light/Dark switc
 
 ![The selected "Connect Apple Health" text tagged TodayView.swift:98 with its code in the inspector, a hovered title tagged WorkoutPlan.swift:38, and the Connect button outlined in blue because the editor's cursor is in its code](docs/link-to-code.png)
 
-![The iPhone Preview panel in VS Code's light theme, showing GymTracker's Calendar tab with the phone screen in dark mode](docs/preview-light.png)
+![The Pocket Canvas panel in VS Code's light theme, showing GymTracker's Calendar tab with the phone screen in dark mode](docs/preview-light.png)
 
 > [!NOTE]
 > The preview is a lookalike, not your compiled app. When you change a SwiftUI screen, update `.preview/screen.html` to match (an AI coding assistant is good at this). **Run on iPhone** shows the real thing.
@@ -122,7 +122,7 @@ Running `setup.ps1` again is always safe: each step checks what's already done. 
 
 - Installs WSL with Ubuntu, and Apple Devices, if they're missing.
 - Adds a port forward from WSL's gateway address, port 27015, to `127.0.0.1:27015`, where Apple Devices' iPhone service listens. It removes forwards left on WSL's old addresses.
-- Installs the iPhone Preview extension (from the Marketplace, or the copy in `extension/` when offline) and VS Code's WSL extension. It removes `local.iphone-preview` if an earlier version of the kit installed it.
+- Installs the Pocket Canvas extension (from the Marketplace, or the copy in `extension/` when offline) and VS Code's WSL extension. It removes `local.iphone-preview` if an earlier version of the kit installed it.
 - Only with `-AddFirewallRule`: adds a firewall rule named `xtool-windows-kit WSL` that allows TCP port 27015 on WSL's network adapter.
 
 </details>
@@ -169,7 +169,7 @@ Details, and how to report a problem privately, are in [SECURITY.md](SECURITY.md
 ## Legal
 
 - **Apple's license.** Xcode and the iPhone SDK inside it are covered by Apple's [Xcode and Apple SDKs Agreement](https://www.apple.com/legal/sla/docs/xcode.pdf), which only permits using them on Apple-branded computers. This kit never downloads or redistributes Apple software: you download Xcode yourself, and xtool extracts the SDK on your computer. Read the agreement and decide whether this setup is right for you. This isn't legal advice.
-- **Not affiliated.** This kit and the iPhone Preview extension are independent projects. They're not made, sponsored or endorsed by Apple, Microsoft or the xtool project.
+- **Not affiliated.** This kit and the Pocket Canvas extension are independent projects. They're not made, sponsored or endorsed by Apple, Microsoft or the xtool project.
 - **Trademarks.** Apple, iPhone, iOS, Xcode, Swift, SwiftUI, Apple Watch and Apple Health are trademarks of Apple Inc. Visual Studio Code is a trademark of Microsoft Corporation. They're used here only to say what the kit works with.
 - **The preview** draws its own phone frames and icons and uses your computer's installed fonts. It doesn't include Apple artwork, fonts or SF Symbols.
 

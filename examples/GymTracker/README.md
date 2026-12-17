@@ -78,4 +78,4 @@ On the phone, add it from the Home Screen: long-press → **Edit** → **Add Wid
 
 ## Preview
 
-[`.preview/screen.html`](.preview/screen.html) is the lookalike for the iPhone Preview panel. All four tabs, the task editor and Settings are clickable, including **Start workout** and the daily goal steppers. Health numbers and workouts there are samples, and calendar events and notifications only appear in the real app.
+[`.preview/screen.html`](.preview/screen.html) is the lookalike for the Pocket Canvas panel. All four tabs, the task editor and Settings are clickable, including **Start workout** and the daily goal steppers. Health numbers and workouts there are samples, and calendar events and notifications only appear in the real app.

@@ -1,6 +1,6 @@
 {
   "name": "iphone-preview",
-  "displayName": "iPhone Preview",
+  "displayName": "Pocket Canvas",
   "description": "An Xcode-style canvas for xtool iPhone apps beside your code: drag SwiftUI views from a Library onto the phone, see preview and code linked in blue, plus outline, inspector and a Run on iPhone button. For Windows (WSL) and Linux.",
   "version": "0.4.0",
   "publisher": "AyaanKhan",
@@ -13,11 +13,11 @@
   "pricing": "Free",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Ayaan-M-Khan/XCode-VS"
+    "url": "https://github.com/Ayaan-M-Khan/xtool-windows-kit"
   },
-  "homepage": "https://github.com/Ayaan-M-Khan/XCode-VS#readme",
+  "homepage": "https://github.com/Ayaan-M-Khan/xtool-windows-kit#readme",
   "bugs": {
-    "url": "https://github.com/Ayaan-M-Khan/XCode-VS/issues"
+    "url": "https://github.com/Ayaan-M-Khan/xtool-windows-kit/issues"
   },
   "engines": {
     "vscode": "^1.100.0"
@@ -25,6 +25,13 @@
   "categories": ["Visualization", "Other"],
   "keywords": ["xtool", "ios", "iphone", "swift", "swiftui", "preview", "canvas", "xcode", "library", "drag and drop", "wsl", "windows"],
   "extensionKind": ["workspace", "ui"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Pocket Canvas shows the project's HTML preview and runs xtool on the project, so it only runs in folders you trust."
+    },
+    "virtualWorkspaces": false
+  },
   "main": "./extension.js",
   "activationEvents": [
     "workspaceContains:xtool.yml",
@@ -32,11 +39,11 @@
   ],
   "contributes": {
     "commands": [
-      { "command": "iphonePreview.open", "title": "Open Preview", "category": "iPhone Preview", "icon": "$(device-mobile)" },
-      { "command": "iphonePreview.run", "title": "Run on iPhone (xtool dev)", "category": "iPhone Preview", "icon": "$(play)" },
-      { "command": "iphonePreview.editScreen", "title": "Edit Preview Screen", "category": "iPhone Preview" },
-      { "command": "iphonePreview.showLibrary", "title": "Show Library", "category": "iPhone Preview", "icon": "$(add)" },
-      { "command": "iphonePreview.revealInPreview", "title": "Show in iPhone Preview", "category": "iPhone Preview" }
+      { "command": "iphonePreview.open", "title": "Open Preview", "category": "Pocket Canvas", "icon": "$(device-mobile)" },
+      { "command": "iphonePreview.run", "title": "Run on iPhone (xtool dev)", "category": "Pocket Canvas", "icon": "$(play)" },
+      { "command": "iphonePreview.editScreen", "title": "Edit Preview Screen", "category": "Pocket Canvas" },
+      { "command": "iphonePreview.showLibrary", "title": "Show Library", "category": "Pocket Canvas", "icon": "$(add)" },
+      { "command": "iphonePreview.revealInPreview", "title": "Show in Pocket Canvas", "category": "Pocket Canvas" }
     ],
     "keybindings": [
       { "command": "iphonePreview.showLibrary", "key": "ctrl+shift+l", "mac": "cmd+shift+l", "when": "activeWebviewPanelId == iphonePreview" }
@@ -53,7 +60,7 @@
       ]
     },
     "configuration": {
-      "title": "iPhone Preview",
+      "title": "Pocket Canvas",
       "properties": {
         "iphonePreview.openOnStartup": {
           "type": "boolean",
