@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- The Marketplace page and README show the Library: a screenshot of it open, with Toggle selected and its code. Nothing else changed.
+
 ## 0.4.0
 
 - **Renamed to Pocket Canvas** (it was iPhone Preview), to keep Apple's trademarks out of the name. The extension ID is unchanged, so installs and updates carry on as before.

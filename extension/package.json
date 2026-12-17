@@ -2,7 +2,7 @@
   "name": "iphone-preview",
   "displayName": "Pocket Canvas",
   "description": "A SwiftUI design canvas for xtool iPhone apps on Windows (WSL) and Linux. Drag views onto a phone preview to add their code, see each element linked to its code in blue, and run the app on your iPhone in one click.",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "publisher": "AyaanKhan",
   "license": "MIT",
   "icon": "images/icon.png",
