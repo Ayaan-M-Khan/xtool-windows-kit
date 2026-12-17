@@ -1,10 +1,10 @@
-# XCode-VS
+# xtool Windows Kit
 
-[![GitHub release](https://img.shields.io/github/v/release/Ayaan-M-Khan/XCode-VS)](https://github.com/Ayaan-M-Khan/XCode-VS/releases/latest)
-[![GitHub downloads](https://img.shields.io/github/downloads/Ayaan-M-Khan/XCode-VS/total)](https://github.com/Ayaan-M-Khan/XCode-VS/releases)
+[![GitHub release](https://img.shields.io/github/v/release/Ayaan-M-Khan/xtool-windows-kit)](https://github.com/Ayaan-M-Khan/xtool-windows-kit/releases/latest)
+[![GitHub downloads](https://img.shields.io/github/downloads/Ayaan-M-Khan/XCode-VS/total)](https://github.com/Ayaan-M-Khan/xtool-windows-kit/releases)
 [![VS Code Marketplace version](https://vsmarketplacebadges.dev/version-short/AyaanKhan.iphone-preview.svg)](https://marketplace.visualstudio.com/items?itemName=AyaanKhan.iphone-preview)
 [![VS Code Marketplace installs](https://vsmarketplacebadges.dev/installs-short/AyaanKhan.iphone-preview.svg)](https://marketplace.visualstudio.com/items?itemName=AyaanKhan.iphone-preview)
-[![License: MIT](https://img.shields.io/github/license/Ayaan-M-Khan/XCode-VS)](LICENSE)
+[![License: MIT](https://img.shields.io/github/license/Ayaan-M-Khan/xtool-windows-kit)](LICENSE)
 
 **Build iPhone apps on a Windows PC, no Mac needed.** One setup script installs [xtool](https://github.com/xtool-org/xtool) in WSL, connects Ubuntu to your iPhone, and adds an Xcode-style preview panel to VS Code.
 
@@ -30,7 +30,7 @@ xtool, by the xtool-org team, does the real work: it builds a Swift package into
 
 **You need:** Windows 10 or 11 with WSL 2, an iPhone and a cable that carries data, an Apple ID (a free one works, see [limits](#limits)), and about an hour the first time, mostly downloads. [VS Code](https://code.visualstudio.com/) is optional, for the editor and the preview panel.
 
-1. **Get the kit.** Download the [latest release](https://github.com/Ayaan-M-Khan/XCode-VS/releases/latest) and unzip it, or `git clone` this repository.
+1. **Get the kit.** Download the [latest release](https://github.com/Ayaan-M-Khan/xtool-windows-kit/releases/latest) and unzip it, or `git clone` this repository.
 2. **Start downloading Xcode** from [Apple's developer downloads](https://developer.apple.com/download/all/?q=Xcode) (you sign in yourself), and leave `Xcode.xip` in your Downloads folder. You never install or run Xcode: xtool only takes the iPhone SDK out of it. Read [Legal](#legal) first.
 3. **Run the setup** in PowerShell, in the kit's folder:
 
