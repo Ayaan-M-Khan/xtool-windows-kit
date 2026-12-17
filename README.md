@@ -91,6 +91,8 @@ The panel follows your VS Code theme, and the phone has its own Light/Dark switc
 
 **Library.** Click **+** in the panel's toolbar and drag a SwiftUI view (Text, Button, Toggle, Slider, a stack, a card, ...) onto the phone. A blue line shows where it goes, and the code is added to your Swift file at that spot, somewhere it compiles.
 
+![The Library open over the canvas: a search box, SwiftUI views grouped under Text & Images and Controls, and Toggle selected with its description and code, Toggle("New Toggle", isOn: .constant(true))](docs/library.png)
+
 ![Dragging a Toggle from the Library onto the phone: a blue line under "Connect Apple Health" shows where it will be added](docs/library-drag.png)
 
 **Link to code.** Point at an element on the phone and its SwiftUI code is highlighted in blue in the editor, with a `File.swift:line` tag on the element. Put the cursor in your Swift code and the matching elements are highlighted on the phone. Double-click an element to jump to its code.
