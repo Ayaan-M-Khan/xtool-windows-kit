@@ -151,8 +151,13 @@ function panelMain(C) {
     let drag = null, hotTimer = 0;
     sash.setAttribute('aria-valuemin', String(p.min));
     sash.setAttribute('aria-valuemax', String(MAX_PANE));
-    sash.addEventListener('pointerenter', () => { clearTimeout(hotTimer); hotTimer = setTimeout(() => sash.classList.add('hot'), 250); });
-    sash.addEventListener('pointerleave', () => { clearTimeout(hotTimer); if (!drag) sash.classList.remove('hot'); });
+    // Highlight after a short hover, like VS Code's dividers. Also arm on pointermove: after a drag the browser
+    // can miss the pointer leaving into the screen's iframe, and then sends no pointerenter on the way back.
+    const armHot = () => { if (drag || hotTimer || sash.classList.contains('hot')) return; hotTimer = setTimeout(() => { hotTimer = 0; sash.classList.add('hot'); }, 250); };
+    const disarmHot = () => { clearTimeout(hotTimer); hotTimer = 0; };
+    p.unhot = () => { disarmHot(); if (!drag) sash.classList.remove('hot'); };
+    sash.addEventListener('pointerenter', armHot);
+    sash.addEventListener('pointerleave', () => { disarmHot(); if (!drag) sash.classList.remove('hot'); });
     sash.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
@@ -163,7 +168,7 @@ function panelMain(C) {
       document.body.classList.add('resizing');
     });
     sash.addEventListener('pointermove', (e) => {
-      if (!drag) return;
+      if (!drag) { armHot(); return; }
       const dx = e.clientX - drag.x;
       if (Math.abs(dx) > 2) drag.moved = true;
       if (!drag.moved) return;
@@ -176,6 +181,7 @@ function panelMain(C) {
     function end() {
       if (!drag) return;
       const d = drag; drag = null;
+      disarmHot();
       sash.classList.remove('drag', 'hot');
       document.body.classList.remove('resizing');
       if (d.moved) {
@@ -608,6 +614,7 @@ function panelMain(C) {
   // (which only read code) come from here; running, editing files and undo are started by the panel's own UI.
   function fromScreen(m) {
     switch (m.type) {
+      case 'pointerIn': Object.keys(PANES).forEach((s) => PANES[s].unhot && PANES[s].unhot()); break;
       case 'ready': applyMode(); applyScheme(); toFrame({ type: 'appTop', top: $('appArea').offsetTop }); sendTags(); break;
       case 'tree':
         rows = Array.isArray(m.rows) ? m.rows.slice(0, 3000).map((r) => ({ id: num(r.id), depth: Math.min(60, num(r.depth)), kind: str(r.kind, 40), label: str(r.label, 120), n: num(r.n) })) : [];

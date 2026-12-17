@@ -383,6 +383,13 @@ function agentMain(C) {
     pick.addEventListener('mouseleave', function () { setHovered(null); });
     pick.addEventListener('click', function (e) { var el = elementAt(e.clientX, e.clientY); if (el) setSelected(el); });
     pick.addEventListener('dblclick', function (e) { var el = elementAt(e.clientX, e.clientY); if (el) post({ type: 'reveal', desc: describe(el) }); });
+    // Tell the panel the pointer is over the screen (at most every 250 ms): after a divider drag the panel
+    // can't see the pointer leave the divider, and the browser may not send pointerenter here either.
+    var lastIn = 0;
+    document.addEventListener('pointermove', function () {
+      var t = Date.now();
+      if (t - lastIn > 250) { lastIn = t; post({ type: 'pointerIn' }); }
+    }, { passive: true });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' || ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'L' || e.key === 'l'))) {
         e.preventDefault();
