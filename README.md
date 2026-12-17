@@ -2,7 +2,7 @@
 
 [![GitHub release](https://img.shields.io/github/v/release/Ayaan-M-Khan/xtool-windows-kit)](https://github.com/Ayaan-M-Khan/xtool-windows-kit/releases/latest)
 [![GitHub downloads](https://img.shields.io/github/downloads/Ayaan-M-Khan/xtool-windows-kit/total)](https://github.com/Ayaan-M-Khan/xtool-windows-kit/releases)
-[![VS Code Marketplace version](https://vsmarketplacebadges.dev/version-short/AyaanKhan.iphone-preview.svg)](https://marketplace.visualstudio.com/items?itemName=AyaanKhan.iphone-preview)
+[![Pocket Canvas on the VS Code Marketplace](https://vsmarketplacebadges.dev/version-short/AyaanKhan.iphone-preview.svg?label=Pocket%20Canvas&color=007ACC)](https://marketplace.visualstudio.com/items?itemName=AyaanKhan.iphone-preview)
 [![VS Code Marketplace installs](https://vsmarketplacebadges.dev/installs-short/AyaanKhan.iphone-preview.svg)](https://marketplace.visualstudio.com/items?itemName=AyaanKhan.iphone-preview)
 [![License: MIT](https://img.shields.io/github/license/Ayaan-M-Khan/xtool-windows-kit)](LICENSE)
 
