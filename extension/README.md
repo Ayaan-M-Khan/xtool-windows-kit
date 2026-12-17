@@ -1,6 +1,8 @@
 # Pocket Canvas
 
-An Xcode-style canvas for [xtool](https://github.com/xtool-org/xtool) iPhone apps, right beside your code. Made for building iPhone apps where Xcode's previews and simulator don't run: Windows (through WSL) and Linux.
+A SwiftUI design canvas for [xtool](https://github.com/xtool-org/xtool) iPhone apps, right beside your code. Drag views onto a phone preview and their code lands in your project; point at anything on the phone and its code lights up blue. When it looks right, run the real app on your iPhone in one click.
+
+Made for Windows (through WSL) and Linux, where Xcode's previews and simulator don't run.
 
 ![Pocket Canvas in VS Code's dark theme: an outline of the screen on the left, an iPhone frame with the "Push Day" title selected in the middle, and the inspector on the right](https://raw.githubusercontent.com/Ayaan-M-Khan/xtool-windows-kit/main/docs/preview-dark.png)
 
@@ -70,4 +72,8 @@ The panel shows `.preview/screen.html`: a clickable HTML lookalike of your app's
 - [xtool](https://github.com/xtool-org/xtool) on the `PATH` where the project runs (WSL or Linux), set up with `xtool setup`
 - An iPhone and an Apple ID for **Run on iPhone**. With a free Apple ID, apps expire after 7 days; run again to refresh them.
 
-Not affiliated with Apple or the xtool project. MIT licensed; source and issues on [GitHub](https://github.com/Ayaan-M-Khan/xtool-windows-kit).
+## Legal
+
+Pocket Canvas is an independent project. It isn't made, sponsored or endorsed by Apple, Microsoft or the xtool project. Apple, iPhone, iOS, Xcode, Swift, SwiftUI, Apple Watch and Apple Health are trademarks of Apple Inc. Visual Studio Code is a trademark of Microsoft Corporation. They're used here only to say what the extension works with. The phone frame is drawn by the extension; it includes no Apple artwork, fonts or code.
+
+MIT licensed; source and issues on [GitHub](https://github.com/Ayaan-M-Khan/xtool-windows-kit).

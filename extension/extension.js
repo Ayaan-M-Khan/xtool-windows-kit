@@ -425,7 +425,8 @@ function openPanel() {
     'iphonePreview',
     'Pocket Canvas',
     { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
-    { enableScripts: true, retainContextWhenHidden: true }
+    // localResourceRoots: [] - the page loads nothing from disk, so give it no file access at all
+    { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [] }
   );
   panel.iconPath = new vscode.ThemeIcon('device-mobile');
   panel.onDidDispose(() => { panel = undefined; links.hover = links.select = links.code = null; paintLinks(); });
