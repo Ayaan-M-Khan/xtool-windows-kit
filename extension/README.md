@@ -12,6 +12,8 @@ Made for Windows (through WSL) and Linux, where Xcode's previews and simulator d
 
 Click **+** in the toolbar (Ctrl+Shift+L) and drag a view (Text, Button, Toggle, Slider, a stack, a card, ...) onto the phone. A blue line shows where it will go. Drop it, and the SwiftUI code is added to your project at the matching place, selected in the editor, and shown on the phone. **Undo** takes it out again.
 
+![The Library open over the canvas: a search box, SwiftUI views grouped under Text & Images and Controls, and Toggle selected with its description and code, Toggle("New Toggle", isOn: .constant(true))](https://raw.githubusercontent.com/Ayaan-M-Khan/xtool-windows-kit/main/docs/library.png)
+
 The code always lands somewhere that compiles: beside the view you dropped on, or beside the view around it when that spot would break the code. Snippets use `.constant(…)` bindings, so they build straight away.
 
 ![Dragging a Toggle from the Library onto the phone: a blue line under "Connect Apple Health" shows where it will be added](https://raw.githubusercontent.com/Ayaan-M-Khan/xtool-windows-kit/main/docs/library-drag.png)
